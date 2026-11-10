@@ -102,6 +102,15 @@ async function doRequest<T>(path: string, options: RequestOptions = {}): Promise
 // Single-flight refresh: parallel 401s share one /auth/refresh call
 let refreshPromise: Promise<void> | null = null;
 
+// Fired when the session is truly dead (refresh cookie rejected too — e.g.
+// an admin changed the user's role, which bumps token_version). The auth
+// store registers this to reset the app to the login screen immediately.
+let sessionExpiredHandler: (() => void) | null = null;
+
+export function setSessionExpiredHandler(handler: (() => void) | null) {
+  sessionExpiredHandler = handler;
+}
+
 function refreshSession(): Promise<void> {
   if (!refreshPromise) {
     refreshPromise = fetch(`${API_BASE_URL}/api/v1/auth/refresh`, {
@@ -112,6 +121,7 @@ function refreshSession(): Promise<void> {
       .then(async (response) => {
         const payload = await response.json().catch(() => null);
         if (!response.ok || !payload?.success) {
+          sessionExpiredHandler?.();
           throw new ApiError("Your session has expired. Please sign in again.", "SESSION_EXPIRED", 401);
         }
         // Keep the in-memory Bearer token in sync with the rotated cookies

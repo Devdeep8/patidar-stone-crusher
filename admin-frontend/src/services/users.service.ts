@@ -6,6 +6,8 @@ export interface AppUser {
   name: string;
   email: string;
   isActive: boolean;
+  /** partner = owner (full access) | staff = day-to-day entry only */
+  role: "partner" | "staff";
   lastLoginAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -35,6 +37,7 @@ export interface AppUserFormPayload {
   email?: string;
   password?: string;
   isActive?: boolean;
+  role?: "partner" | "staff";
 }
 
 const buildQuery = (params: AppUserListParams) => {

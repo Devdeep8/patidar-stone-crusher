@@ -7,6 +7,7 @@ import { emitEvent } from '@src/events/event.bus.js';
 import { EVENTS } from '@src/events/event.types.js';
 import { EXPENSE_CATEGORIES } from '@src/db/models/expense.model.js';
 import { isValidDateString, todayInBusinessTimeZone } from '@src/helpers/time.helpers.js';
+import { CreateCashTransactionHandler } from '@src/services/cashTransactions/cashTransaction.handler.js';
 
 const auditActor = (context) => ({
   actorId: context?.userId ?? null,
@@ -103,6 +104,17 @@ export class CreateExpenseHandler extends BaseHandler {
       after: expense.toJSON()
     }, this.context);
 
+    // Cash ledger: money left the cash box on the expense's business day
+    await this.callHandler(CreateCashTransactionHandler, {
+      type: 'expense',
+      direction: 'out',
+      amount: validAmount,
+      date: expenseDate,
+      ref_type: 'expense',
+      ref_id: expense.id,
+      note: `Expense (${category})`
+    });
+
     return expense;
   }
 }
@@ -134,28 +146,13 @@ export class ListExpensesHandler extends BaseHandler {
 
 export class DeleteExpenseHandler extends BaseHandler {
   /**
-   * Remove a mistyped entry. Runs inside the request transaction started by
-   * contextMiddleware(true).
+   * Disabled — expenses are permanent cash-ledger entries and can never be
+   * deleted. A wrong entry is corrected with a balancing entry, not removed.
    */
   async run () {
-    const { id } = this.args;
-    const t = this.dbTransaction;
-
-    const expense = await Expense.findByPk(id, { transaction: t });
-    if (!expense) {
-      throw new AppError(Errors.NOT_FOUND, { traceId: this.traceId, message: 'Expense not found' });
-    }
-
-    const previous = expense.toJSON();
-    await expense.destroy({ transaction: t });
-
-    emitEvent(EVENTS.ENTITY_DELETED, {
-      ...auditActor(this.context),
-      entity: 'expense',
-      entityId: id,
-      before: previous
-    }, this.context);
-
-    return { id };
+    throw new AppError(Errors.INVALID_INPUT, {
+      traceId: this.traceId,
+      message: 'Expenses cannot be deleted — they are permanent ledger entries'
+    });
   }
 }

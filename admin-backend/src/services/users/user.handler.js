@@ -34,6 +34,20 @@ const hashPassword = (password) => bcrypt.hash(
   config.get('bcrypt.hashingRounds')
 );
 
+// App-user roles: partner = owner (full access) | staff = day-to-day entry
+const USER_ROLES = ['partner', 'staff'];
+
+const assertValidRole = (role, traceId) => {
+  if (!USER_ROLES.includes(role)) {
+    throw new AppError(Errors.INVALID_INPUT, {
+      traceId,
+      field: 'role',
+      message: `role must be one of: ${USER_ROLES.join(', ')}`
+    });
+  }
+  return role;
+};
+
 export class GetUsersHandler extends BaseHandler {
   /**
    * List app users with pagination and name/email search.
@@ -92,9 +106,10 @@ export class CreateUserHandler extends BaseHandler {
 
   async run() {
     const { User } = this.context.models;
-    const { name, email, password, isActive = true } = this.args;
+    const { name, email, password, isActive = true, role = 'partner' } = this.args;
 
     assertCanManageUsers(this.context, this.traceId);
+    assertValidRole(role, this.traceId);
 
     const normalizedEmail = String(email).toLowerCase();
     const existing = await User.findOne({
@@ -111,7 +126,8 @@ export class CreateUserHandler extends BaseHandler {
       name,
       email: normalizedEmail,
       password: await hashPassword(password),
-      isActive
+      isActive,
+      role
     }, { transaction: this.dbTransaction });
 
     emitEvent(EVENTS.ENTITY_CREATED, {
@@ -136,9 +152,10 @@ export class UpdateUserHandler extends BaseHandler {
 
   async run() {
     const { User } = this.context.models;
-    const { id, name, email, password, isActive } = this.args;
+    const { id, name, email, password, isActive, role } = this.args;
 
     assertCanManageUsers(this.context, this.traceId);
+    if (role !== undefined) assertValidRole(role, this.traceId);
 
     const user = await User.findByPk(id, { transaction: this.dbTransaction });
     if (!user) {
@@ -152,6 +169,16 @@ export class UpdateUserHandler extends BaseHandler {
     if (email !== undefined) patch.email = String(email).toLowerCase();
     if (isActive !== undefined) patch.isActive = isActive;
     if (password !== undefined) patch.password = await hashPassword(password);
+    if (role !== undefined) patch.role = role;
+
+    // Changing the role (or password) logs the user out of the app
+    // IMMEDIATELY: bump token_version so every outstanding access/refresh
+    // token is rejected on the user's very next request.
+    const roleChanged = role !== undefined && role !== previousUser.role;
+    const passwordChanged = password !== undefined;
+    if (roleChanged || passwordChanged) {
+      patch.tokenVersion = Number(previousUser.tokenVersion ?? 0) + 1;
+    }
 
     await user.update(patch, { transaction: this.dbTransaction });
 

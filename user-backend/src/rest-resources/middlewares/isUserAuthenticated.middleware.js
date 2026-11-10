@@ -52,6 +52,12 @@ export default function isUserAuthenticated () {
         throw new AppError(Errors.UNAUTHORIZED, { traceId: req.traceId });
       }
 
+      // Token version check — a bumped version (role change from the admin
+      // panel) kills this token immediately: instant logout everywhere.
+      if ((payload.ver ?? 0) !== Number(user.tokenVersion ?? 0)) {
+        throw new AppError(Errors.INVALID_TOKEN, { traceId: req.traceId });
+      }
+
       req.context.user = user;
       req.context.userId = user.id;
       next();

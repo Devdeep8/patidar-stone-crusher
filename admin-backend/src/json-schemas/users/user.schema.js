@@ -21,7 +21,8 @@ export const createUserSchema = {
       name: { type: 'string', minLength: 1, maxLength: 100 },
       email: emailProperty,
       password: { type: 'string', minLength: 8, maxLength: 100 },
-      isActive: { type: 'boolean' }
+      isActive: { type: 'boolean' },
+      role: { type: 'string', enum: ['partner', 'staff'], default: 'partner' }
     }
   }
 };
@@ -52,7 +53,8 @@ export const updateUserSchema = {
       name: { type: 'string', minLength: 1, maxLength: 100 },
       email: emailProperty,
       password: { type: 'string', minLength: 8, maxLength: 100 },
-      isActive: { type: 'boolean' }
+      isActive: { type: 'boolean' },
+      role: { type: 'string', enum: ['partner', 'staff'] }
     }
   }
 };

@@ -9,6 +9,7 @@ import {
   isValidDateString,
   todayInBusinessTimeZone
 } from '@src/helpers/time.helpers.js';
+import { CreateCashTransactionHandler } from '@src/services/cashTransactions/cashTransaction.handler.js';
 
 // Audit snapshot of the acting user (orders are a user-backend write path)
 const auditActor = (context) => ({
@@ -245,6 +246,19 @@ export class CreateOrderHandler extends BaseHandler {
       after: order.toJSON()
     }, this.context);
 
+    // Cash ledger: an advance at creation is money in hand TODAY (payment
+    // day = today, even for a back-dated order — money arrived now).
+    if (Number(amountReceived) > 0) {
+      await this.callHandler(CreateCashTransactionHandler, {
+        type: 'order_payment',
+        direction: 'in',
+        amount: Number(amountReceived),
+        ref_type: 'order',
+        ref_id: order.id,
+        note: `Order #${order.order_no} advance`
+      });
+    }
+
     // Reload with the customer joined so the response matches the list shape
     return findOrderWithCustomer(order.id, t);
   }
@@ -316,6 +330,21 @@ export class UpdateOrderReceivedHandler extends BaseHandler {
 
     order.amount_received = amountReceived;
     await order.save({ fields: ['amount_received'], transaction: t });
+
+    // Cash ledger: the change in amount_received is money moving TODAY
+    // (increase = payment received, decrease = correction reversal).
+    const previousReceived = Number(previousOrder.amount_received);
+    const delta = Math.round((Number(amountReceived) - previousReceived) * 100) / 100;
+    if (delta !== 0) {
+      await this.callHandler(CreateCashTransactionHandler, {
+        type: delta > 0 ? 'order_payment' : 'order_payment_reversal',
+        direction: delta > 0 ? 'in' : 'out',
+        amount: Math.abs(delta),
+        ref_type: 'order',
+        ref_id: id,
+        note: `Order #${order.order_no}: received ${amountReceived} (was ${previousReceived})`
+      });
+    }
 
     emitEvent(EVENTS.ENTITY_UPDATED, {
       ...auditActor(this.context),

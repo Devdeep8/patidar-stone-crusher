@@ -8,14 +8,17 @@ import Errors from '@src/errors/errorCodes.js';
 import { emitEvent } from '@src/events/event.bus.js';
 import { EVENTS } from '@src/events/event.types.js';
 
+// Tokens embed the user's token_version. Bumping the column (e.g. an admin
+// changes the role) invalidates every outstanding token instantly — the
+// user is logged out of the app and logs back in with the new role.
 const signAccessToken = (user) => jwt.sign(
-  { sub: user.id, email: user.email, type: 'access' },
+  { sub: user.id, email: user.email, type: 'access', ver: user.tokenVersion ?? 0 },
   config.get('jwt.loginTokenSecret'),
   { expiresIn: config.get('jwt.loginTokenExpiry') }
 );
 
 const signRefreshToken = (user) => jwt.sign(
-  { sub: user.id, type: 'refresh' },
+  { sub: user.id, type: 'refresh', ver: user.tokenVersion ?? 0 },
   config.get('jwt.refreshTokenSecret'),
   { expiresIn: config.get('jwt.refreshTokenExpiry') }
 );
@@ -91,6 +94,11 @@ export class RefreshUserTokenHandler extends BaseHandler {
     const user = await User.findByPk(payload.sub);
     if (!user || !user.isActive) {
       throw new AppError(Errors.UNAUTHORIZED, { traceId: this.traceId });
+    }
+
+    // Stale refresh token (version bumped) cannot mint new tokens
+    if ((payload.ver ?? 0) !== Number(user.tokenVersion ?? 0)) {
+      throw new AppError(Errors.INVALID_TOKEN, { traceId: this.traceId });
     }
 
     return {

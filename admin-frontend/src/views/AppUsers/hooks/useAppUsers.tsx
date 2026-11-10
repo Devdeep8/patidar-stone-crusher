@@ -33,6 +33,15 @@ export function useAppUserColumns({
       subAccessor: (user) => user.email
     },
     {
+      key: "role",
+      header: "Role",
+      type: "badge",
+      width: "w-24",
+      accessor: (user) => user.role,
+      capitalize: true,
+      variants: { partner: "default", staff: "secondary" }
+    },
+    {
       key: "isActive",
       header: "Status",
       type: "badge",

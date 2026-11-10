@@ -25,6 +25,17 @@ export const APP_USER_FORM_CONTROLS: FormControlConfig[] = [
     grid: { md: 6 }
   },
   {
+    name: "role",
+    type: "select",
+    label: "Role",
+    options: [
+      { value: "partner", label: "Partner (full access)" },
+      { value: "staff", label: "Staff (daily entries only)" }
+    ],
+    hint: "Changing the role signs the user out of the app immediately",
+    grid: { md: 6 }
+  },
+  {
     name: "isActive",
     type: "select",
     label: "Status",
@@ -67,6 +78,7 @@ export function useAppUserSubmit({ user, onSaved }: UseAppUserSubmitArgs) {
       id: user?.id ?? "",
       name: user?.name ?? "",
       email: user?.email ?? "",
+      role: user?.role ?? "partner",
       isActive: user ? String(user.isActive) : "true",
       password: ""
     }),
@@ -91,19 +103,22 @@ export function useAppUserSubmit({ user, onSaved }: UseAppUserSubmitArgs) {
     try {
       const password = String(values.password ?? "").trim();
       const isActive = String(values.isActive) === "true";
+      const role = values.role === "staff" ? "staff" : "partner";
 
       if (user) {
         await usersService.update(user.id, {
           name: String(values.name ?? "").trim(),
           email: String(values.email ?? "").trim().toLowerCase(),
           isActive,
+          role,
           ...(password ? { password } : {})
         });
       } else {
         await usersService.create({
           name: String(values.name ?? "").trim(),
           email: String(values.email ?? "").trim().toLowerCase(),
-          password
+          password,
+          role
         });
       }
       onSaved();

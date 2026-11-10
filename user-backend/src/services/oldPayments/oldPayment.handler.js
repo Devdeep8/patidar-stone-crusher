@@ -6,6 +6,7 @@ import Errors from '@src/errors/errorCodes.js';
 import { emitEvent } from '@src/events/event.bus.js';
 import { EVENTS } from '@src/events/event.types.js';
 import { isValidDateString, todayInBusinessTimeZone } from '@src/helpers/time.helpers.js';
+import { CreateCashTransactionHandler } from '@src/services/cashTransactions/cashTransaction.handler.js';
 
 const auditActor = (context) => ({
   actorId: context?.userId ?? null,
@@ -113,6 +114,17 @@ export class CreateOldPaymentHandler extends BaseHandler {
       after: oldPayment.toJSON()
     }, this.context);
 
+    // Cash ledger: money entered the cash box on the payment's business day
+    await this.callHandler(CreateCashTransactionHandler, {
+      type: 'old_payment',
+      direction: 'in',
+      amount: validAmount,
+      date: paymentDate,
+      ref_type: 'old_payment',
+      ref_id: oldPayment.id,
+      note: `Old payment from ${validPayerName}`
+    });
+
     return oldPayment;
   }
 }
@@ -144,28 +156,13 @@ export class ListOldPaymentsHandler extends BaseHandler {
 
 export class DeleteOldPaymentHandler extends BaseHandler {
   /**
-   * Remove a mistyped entry. Runs inside the request transaction started by
-   * contextMiddleware(true).
+   * Disabled — old payments are permanent cash-ledger entries and can never
+   * be deleted. A wrong entry is corrected with a balancing entry, not removed.
    */
   async run () {
-    const { id } = this.args;
-    const t = this.dbTransaction;
-
-    const oldPayment = await OldPayment.findByPk(id, { transaction: t });
-    if (!oldPayment) {
-      throw new AppError(Errors.NOT_FOUND, { traceId: this.traceId, message: 'Old payment not found' });
-    }
-
-    const previous = oldPayment.toJSON();
-    await oldPayment.destroy({ transaction: t });
-
-    emitEvent(EVENTS.ENTITY_DELETED, {
-      ...auditActor(this.context),
-      entity: 'old_payment',
-      entityId: id,
-      before: previous
-    }, this.context);
-
-    return { id };
+    throw new AppError(Errors.INVALID_INPUT, {
+      traceId: this.traceId,
+      message: 'Old payments cannot be deleted — they are permanent ledger entries'
+    });
   }
 }

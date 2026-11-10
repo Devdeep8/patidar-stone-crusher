@@ -28,6 +28,20 @@ export default (sequelize, DataTypes) => {
       allowNull: false,
       defaultValue: true
     },
+    role: {
+      // partner = owner (full access) | staff = day-to-day entry only.
+      // Enforced by hasRole middleware on the routes.
+      type: DataTypes.ENUM('partner', 'staff'),
+      allowNull: false,
+      defaultValue: 'partner'
+    },
+    tokenVersion: {
+      // Bumped to invalidate all outstanding JWTs instantly (e.g. on a role
+      // change from the admin panel — the user is logged out immediately).
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0
+    },
     lastLoginAt: {
       type: DataTypes.DATE,
       allowNull: true
