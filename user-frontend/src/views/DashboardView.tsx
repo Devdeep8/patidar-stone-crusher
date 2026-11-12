@@ -16,6 +16,7 @@ import { currentDay, formatINR, fullDayLabel, shiftDay } from "@/lib/format";
 import { ordersService, type Order } from "@/services/orders.service";
 import { expensesService, type DayExpenses } from "@/services/expenses.service";
 import { oldPaymentsService, type DayOldPayments } from "@/services/oldPayments.service";
+import { cashTransactionsService, type CashBalance } from "@/services/cashTransactions.service";
 
 export function DashboardView() {
   const { t, lang } = useLanguage();
@@ -39,6 +40,7 @@ export function DashboardView() {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [expenses, setExpenses] = useState<DayExpenses | null>(null);
   const [oldPayments, setOldPayments] = useState<DayOldPayments | null>(null);
+  const [balance, setBalance] = useState<CashBalance | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -60,15 +62,17 @@ export function DashboardView() {
     try {
       // All calls together — the expense and old-payment totals are part of
       // the day's ledger; a list failure must not blank the orders.
-      const [ordersResult, expensesResult, oldPaymentsResult] = await Promise.allSettled([
+      const [ordersResult, expensesResult, oldPaymentsResult, balanceResult] = await Promise.allSettled([
         ordersService.listByDay(targetDay),
         expensesService.listByDay(targetDay),
-        oldPaymentsService.listByDay(targetDay)
+        oldPaymentsService.listByDay(targetDay),
+        cashTransactionsService.balance()
       ]);
       if (ordersResult.status === "rejected") throw ordersResult.reason;
       setOrders(ordersResult.value);
       setExpenses(expensesResult.status === "fulfilled" ? expensesResult.value : null);
       setOldPayments(oldPaymentsResult.status === "fulfilled" ? oldPaymentsResult.value : null);
+      setBalance(balanceResult.status === "fulfilled" ? balanceResult.value : null);
     } catch {
       setOrders(null);
       setFailed(true);
@@ -179,6 +183,22 @@ export function DashboardView() {
       >
         {t("dashboard.newOrder")}
       </Link>
+
+      {/* Money in hand — from the cash ledger (always "now", not the browsed day) */}
+      {balance && (
+        <div className="mt-4 rounded-xl border-2 border-orange-600 bg-orange-50 p-4">
+          <p className="text-base font-semibold text-orange-700">{t("dashboard.balanceInHand")}</p>
+          <p className="mt-1 text-4xl font-extrabold tracking-tight text-orange-800">
+            {formatINR(balance.balance_in_hand)}
+          </p>
+          <p className="mt-1 text-base font-semibold text-orange-700/80">
+            {t("dashboard.balanceTodayNote", {
+              in: formatINR(balance.today_total_in),
+              out: formatINR(balance.today_total_out)
+            })}
+          </p>
+        </div>
+      )}
 
       {/* Summary cards */}
       <div className="mt-4 grid grid-cols-2 gap-3">

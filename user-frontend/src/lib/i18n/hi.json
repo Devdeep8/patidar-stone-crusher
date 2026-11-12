@@ -22,7 +22,8 @@
     "customers": "ग्राहक",
     "expenses": "खर्च",
     "oldPayments": "पुराना पैसा",
-    "reports": "रिपोर्ट"
+    "reports": "रिपोर्ट",
+    "ledger": "बही"
   },
   "reports": {
     "tabMonth": "महीना",
@@ -68,7 +69,9 @@
     "dayOldPayments": "पुराना पैसा मिला",
     "addOldPayment": "+ पुराना पेमेंट जोड़ें",
     "netIncome": "आज की कमाई (हाथ में)",
-    "netIncomeBreakdown": "मिला {received} + पुराना {old} − खर्च {expense} (बाकी उधार: {pending})"
+    "netIncomeBreakdown": "मिला {received} + पुराना {old} − खर्च {expense} (बाकी उधार: {pending})",
+    "balanceInHand": "हाथ में पैसा",
+    "balanceTodayNote": "आज: {in} आया · {out} गया"
   },
   "expenses": {
     "title": "खर्च",
@@ -345,5 +348,25 @@
     "waPrefix": "वेबसाइट से पूछताछ —",
     "unitPlaceholder": "यूनिट",
     "contactHoursNote": "प्लांट और लोडिंग का वर्तमान समय कॉल करके पक्का करें।"
+  },
+  "ledger": {
+    "title": "नकद बही",
+    "previousDay": "पिछला दिन",
+    "nextDay": "अगला दिन",
+    "today": "आज",
+    "pickDay": "दिन चुनें",
+    "loadFailed": "बही नहीं दिख सकी।",
+    "moneyIn": "आया",
+    "moneyOut": "गया",
+    "balanceInHand": "हाथ में",
+    "balanceAfter": "बाद",
+    "noEntries": "—",
+    "emptyDay": "इस दिन कोई पैसा नहीं चला।",
+    "typeOrderPayment": "ऑर्डर किश्त",
+    "typeOrderReversal": "किश्त सुधार",
+    "typeExpense": "खर्च",
+    "typeOldPayment": "पुरानी उगरही",
+    "typeAdjustment": "समायोजन",
+    "footerNote": "हर पैसे की हरकत अपने आप दर्ज होती है — ऑर्डर की किश्तें, खर्च और पुरानी उगरही। प्रविष्टियाँ स्थायी हैं।"
   }
 }

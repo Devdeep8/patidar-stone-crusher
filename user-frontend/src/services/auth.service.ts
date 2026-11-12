@@ -6,6 +6,8 @@ export interface UserProfile {
   name: string;
   email: string;
   isActive: boolean;
+  /** partner = owner (full access) | staff = daily entries only */
+  role: "partner" | "staff";
   lastLoginAt: string | null;
 }
 

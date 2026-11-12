@@ -11,6 +11,9 @@ import { authStore, useAuthStore } from "@/store/auth.store";
 export function AppHeader() {
   const { t, lang, setLang } = useLanguage();
   const { user } = useAuthStore();
+  // Reports and the cash ledger are partner-only (backend enforces this
+  // too — hasRole middleware; staff just doesn't see the links).
+  const isPartner = user?.role === "partner";
 
   return (
     <header className="sticky top-0 z-10 border-b-2 border-stone-200 bg-white">
@@ -47,12 +50,23 @@ export function AppHeader() {
             {t("header.oldPayments")}
           </Link>
 
-          <Link
-            href="/reports"
-            className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-orange-600 px-1.5 text-sm font-bold whitespace-nowrap text-orange-700 hover:bg-orange-50 active:bg-orange-100 sm:justify-start sm:px-4 sm:text-lg"
-          >
-            {t("header.reports")}
-          </Link>
+          {isPartner && (
+            <Link
+              href="/ledger"
+              className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-orange-600 px-1.5 text-sm font-bold whitespace-nowrap text-orange-700 hover:bg-orange-50 active:bg-orange-100 sm:justify-start sm:px-4 sm:text-lg"
+            >
+              {t("header.ledger")}
+            </Link>
+          )}
+
+          {isPartner && (
+            <Link
+              href="/reports"
+              className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-orange-600 px-1.5 text-sm font-bold whitespace-nowrap text-orange-700 hover:bg-orange-50 active:bg-orange-100 sm:justify-start sm:px-4 sm:text-lg"
+            >
+              {t("header.reports")}
+            </Link>
+          )}
         </div>
 
         <button

@@ -22,7 +22,8 @@
     "customers": "Customers",
     "expenses": "Expenses",
     "oldPayments": "Old Payments",
-    "reports": "Reports"
+    "reports": "Reports",
+    "ledger": "Ledger"
   },
   "reports": {
     "tabMonth": "Month",
@@ -68,7 +69,9 @@
     "dayOldPayments": "Old Payments Received",
     "addOldPayment": "+ Add Old Payment",
     "netIncome": "Net Income (in hand)",
-    "netIncomeBreakdown": "Received {received} + Old {old} − Expense {expense} (pending udhaar: {pending})"
+    "netIncomeBreakdown": "Received {received} + Old {old} − Expense {expense} (pending udhaar: {pending})",
+    "balanceInHand": "Money in hand",
+    "balanceTodayNote": "Today: {in} in · {out} out"
   },
   "expenses": {
     "title": "Expenses",
@@ -345,5 +348,25 @@
     "waPrefix": "Enquiry from website —",
     "unitPlaceholder": "Unit",
     "contactHoursNote": "Call to confirm current plant and loading timings."
+  },
+  "ledger": {
+    "title": "Cash Ledger",
+    "previousDay": "Previous day",
+    "nextDay": "Next day",
+    "today": "Today",
+    "pickDay": "Pick a day",
+    "loadFailed": "Could not load the ledger.",
+    "moneyIn": "Money in",
+    "moneyOut": "Money out",
+    "balanceInHand": "In hand",
+    "balanceAfter": "after",
+    "noEntries": "—",
+    "emptyDay": "No money movement on this day.",
+    "typeOrderPayment": "Order payment",
+    "typeOrderReversal": "Payment correction",
+    "typeExpense": "Expense",
+    "typeOldPayment": "Old payment",
+    "typeAdjustment": "Adjustment",
+    "footerNote": "Every money movement is recorded automatically — payments on orders, expenses and old payments. Entries are permanent."
   }
 }
