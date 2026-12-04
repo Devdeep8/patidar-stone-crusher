@@ -45,6 +45,8 @@
     "month": "महीना",
     "colOrders": "ऑर्डर",
     "totalToRecover": "कुल वसूली बाकी",
+    "udhaarMonth": "उधार ऑर्डर का महीना",
+    "allMonths": "सभी महीने",
     "oldestDue": "सबसे पुराना उधार {days} दिन से बाकी",
     "pendingSince": "सबसे पुराना बाकी: {date}",
     "daysPending": "{days} दिन",

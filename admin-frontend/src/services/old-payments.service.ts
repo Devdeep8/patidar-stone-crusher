@@ -21,6 +21,12 @@ export const oldPaymentsService = {
   listByDay: (date: string) =>
     apiRequest<DayOldPayments>(`/api/v1/old-payments?date=${encodeURIComponent(date)}`),
 
+  updateAmount: (id: string, amount: number) =>
+    apiRequest<AdminOldPayment>(`/api/v1/old-payments/${id}`, {
+      method: "PATCH",
+      body: { amount },
+    }),
+
   remove: (id: string) =>
     apiRequest<{ id: string; deleted: boolean }>(`/api/v1/old-payments/${id}`, {
       method: "DELETE",

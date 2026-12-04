@@ -45,6 +45,8 @@
     "month": "Month",
     "colOrders": "Orders",
     "totalToRecover": "Total Money To Recover",
+    "udhaarMonth": "Udhaar order month",
+    "allMonths": "All months",
     "oldestDue": "Oldest due waiting {days} days",
     "pendingSince": "Oldest pending: {date}",
     "daysPending": "{days} days",

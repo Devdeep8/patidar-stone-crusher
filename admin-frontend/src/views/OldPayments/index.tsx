@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { IconLoader, IconTrash } from "@tabler/icons-react";
+import { IconLoader, IconPencil, IconTrash } from "@tabler/icons-react";
 import { DataTable } from "@/common/components/DataTable";
 import type { DataColumn } from "@/common/dataTable";
 import { useDataTable } from "@/common/hooks/useDataTable";
@@ -15,6 +15,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { ApiError } from "@/services/api.service";
 import {
   oldPaymentsService,
@@ -52,7 +54,7 @@ export function OldPayments() {
     },
     [],
   );
-  const { items, pagination, loading, error, setFilter, refresh } =
+  const { items, pagination, loading, error, filters, setFilter, refresh } =
     useDataTable<AdminOldPayment>({
       fetcher,
       initialFilters: { date: businessToday() },
@@ -61,7 +63,32 @@ export function OldPayments() {
   const [selectedDate, setSelectedDate] = useState(businessToday());
   const [deleting, setDeleting] = useState<AdminOldPayment | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<AdminOldPayment | null>(null);
+  const [amount, setAmount] = useState("");
+  const [editError, setEditError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const openEdit = useCallback((payment: AdminOldPayment) => {
+    setEditing(payment);
+    setAmount(String(payment.amount));
+    setEditError(null);
+  }, []);
+
+  const saveAmount = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editing || saving) return;
+    setSaving(true);
+    setEditError(null);
+    try {
+      await oldPaymentsService.updateAmount(editing.id, Number(amount));
+      setEditing(null);
+      await refresh();
+    } catch (err) {
+      setEditError(err instanceof ApiError ? err.message : "Could not update the old payment amount.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const openDelete = useCallback((payment: AdminOldPayment) => {
     setDeleting(payment);
@@ -101,18 +128,24 @@ export function OldPayments() {
     },
     {
       key: "created_at",
-      header: "Entered",
+      header: "Payment date",
       type: "date",
       width: "w-32",
-      accessor: (payment) => payment.created_at,
+      accessor: (payment) => payment.payment_date,
     },
     {
       key: "actions",
       header: "",
       align: "right",
-      width: "w-16",
+      width: "w-24",
       type: "actions",
       actions: [
+        {
+          key: "edit",
+          icon: IconPencil,
+          label: (payment) => `Edit amount for ${payment.payer_name}`,
+          onClick: openEdit,
+        },
         {
           key: "delete",
           icon: IconTrash,
@@ -124,7 +157,7 @@ export function OldPayments() {
     },
   ];
 
-  const total = items.reduce((sum, payment) => sum + payment.amount, 0);
+  const total = Math.round(items.reduce((sum, payment) => sum + payment.amount, 0) * 100) / 100;
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
@@ -156,9 +189,16 @@ export function OldPayments() {
         <Button type="submit" variant="outline">Load day</Button>
       </form>
 
-      {!loading && !error ? (
-        <p className="text-sm font-medium text-muted-foreground">Day total: {formatINR(total)}</p>
-      ) : null}
+      <div className="flex min-h-6 items-center gap-2 text-sm font-medium text-muted-foreground" aria-live="polite">
+        {loading ? <IconLoader className="size-4 animate-spin" aria-hidden="true" /> : null}
+        <span>
+          {loading
+            ? `Loading old payments for ${filters.date || businessToday()}…`
+            : error
+              ? "Could not load old payments."
+              : `Day total for ${filters.date || businessToday()}: ${formatINR(total)}`}
+        </span>
+      </div>
 
       <DataTable
         columns={columns}
@@ -171,6 +211,61 @@ export function OldPayments() {
         pagination={pagination}
         skeletonRows={6}
       />
+
+      <Dialog
+        open={!!editing}
+        onOpenChange={(open) => {
+          if (!open && !saving) {
+            setEditing(null);
+            setEditError(null);
+          }
+        }}
+      >
+        <DialogContent>
+          <form onSubmit={saveAmount} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle>Update old payment amount?</DialogTitle>
+              <DialogDescription>
+                Update the amount for {editing?.payer_name ?? ""}. The payment list and selected day total will refresh.
+                A balancing cash-ledger correction will be added; existing ledger entries are not changed.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-2">
+              <Label htmlFor="old-payment-amount">Amount (₹)</Label>
+              <Input
+                id="old-payment-amount"
+                type="number"
+                min="0.01"
+                max="9999999"
+                step="0.01"
+                required
+                value={amount}
+                onChange={(event) => setAmount(event.target.value)}
+              />
+            </div>
+
+            {editError ? (
+              <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                {editError}
+              </p>
+            ) : null}
+
+            <DialogFooter>
+              <DialogClose render={<Button type="button" variant="outline" />} disabled={saving}>
+                Cancel
+              </DialogClose>
+              <Button
+                type="submit"
+                disabled={saving || !amount || Number(amount) === editing?.amount}
+              >
+                {saving ? <IconLoader className="animate-spin" /> : <IconPencil />}
+                Save amount
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={!!deleting}

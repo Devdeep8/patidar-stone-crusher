@@ -18,3 +18,21 @@ export const deleteOldPaymentSchema = {
     }
   }
 };
+
+export const updateOldPaymentAmountSchema = {
+  paramsSchema: {
+    type: 'object',
+    required: ['id'],
+    properties: {
+      id: { type: 'string', format: 'uuid' }
+    }
+  },
+  bodySchema: {
+    type: 'object',
+    required: ['amount'],
+    additionalProperties: false,
+    properties: {
+      amount: { type: 'number', exclusiveMinimum: 0, maximum: 9999999 }
+    }
+  }
+};

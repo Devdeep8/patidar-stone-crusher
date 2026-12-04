@@ -19,9 +19,9 @@ class ReportsController {
     sendResponse({ req, res, next }, result, 'Monthly summary retrieved successfully');
   }
 
-  /** GET /api/v1/reports/pending-customers — udhaar index with ageing */
+  /** GET /api/v1/reports/pending-customers?month=YYYY-MM — udhaar index with ageing */
   static async pendingCustomers(req, res, next) {
-    const result = await PendingCustomersHandler.execute({}, req.context);
+    const result = await PendingCustomersHandler.execute({ month: req.query.month }, req.context);
     sendResponse({ req, res, next }, result, 'Pending customers retrieved successfully');
   }
 }

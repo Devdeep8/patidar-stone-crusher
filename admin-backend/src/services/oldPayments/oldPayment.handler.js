@@ -45,6 +45,99 @@ export class ListOldPaymentsHandler extends BaseHandler {
   }
 }
 
+export class UpdateOldPaymentAmountHandler extends BaseHandler {
+  async run() {
+    assertCanManageOldPayments(this.context, this.traceId);
+
+    const { OldPayment, CashTransaction } = this.context.models;
+    const { id } = this.args;
+    const parsedAmount = Number(this.args.amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > 9999999) {
+      throw new AppError(Errors.INVALID_INPUT, {
+        traceId: this.traceId,
+        field: 'amount',
+        message: 'amount must be greater than 0 and at most 9999999'
+      });
+    }
+    const amount = Math.round(parsedAmount * 100) / 100;
+    const transaction = this.dbTransaction;
+    if (!transaction) {
+      throw new AppError(Errors.INTERNAL_ERROR, {
+        traceId: this.traceId,
+        message: 'Old payment amount updates require a database transaction'
+      });
+    }
+
+    const oldPayment = await OldPayment.findByPk(id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    });
+    if (!oldPayment) {
+      throw new AppError(Errors.NOT_FOUND, { traceId: this.traceId, message: 'Old payment not found' });
+    }
+
+    const originalLedgerEntry = await CashTransaction.findOne({
+      where: {
+        ref_type: 'old_payment',
+        ref_id: oldPayment.id,
+        type: 'old_payment',
+        direction: 'in'
+      },
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    });
+    if (!originalLedgerEntry) {
+      throw new AppError(Errors.CONFLICT, {
+        traceId: this.traceId,
+        message: 'The original ledger entry was not found; old payment was not updated'
+      });
+    }
+
+    const previousAmount = Number(oldPayment.amount);
+    const delta = Math.round((amount - previousAmount) * 100) / 100;
+    if (delta === 0) return oldPayment;
+
+    const latest = await CashTransaction.findOne({
+      order: [['created_at', 'DESC'], ['id', 'DESC']],
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    });
+    const balanceBefore = latest ? Number(latest.balance_after) : 0;
+    const direction = delta > 0 ? 'in' : 'out';
+    const adjustmentAmount = Math.abs(delta);
+    const balanceAfter = Math.round(
+      (balanceBefore + (direction === 'in' ? adjustmentAmount : -adjustmentAmount)) * 100
+    ) / 100;
+    const before = oldPayment.toJSON();
+
+    oldPayment.amount = amount;
+    await oldPayment.save({ transaction });
+
+    await CashTransaction.create({
+      transaction_date: todayInBusinessTimeZone(),
+      type: delta > 0 ? 'old_payment' : 'old_payment_reversal',
+      direction,
+      amount: adjustmentAmount,
+      balance_before: balanceBefore,
+      balance_after: balanceAfter,
+      ref_type: 'old_payment',
+      ref_id: oldPayment.id,
+      note: `Admin corrected old payment from ${oldPayment.payer_name}: ${amount.toFixed(2)} (was ${previousAmount.toFixed(2)})`,
+      created_by: this.context.adminId
+    }, { transaction });
+
+    emitEvent(EVENTS.ENTITY_UPDATED, {
+      ...auditActor(this.context),
+      entity: 'old_payment',
+      entityId: oldPayment.id,
+      before,
+      after: oldPayment.toJSON()
+    }, this.context);
+
+    return oldPayment;
+  }
+}
+
 export class DeleteOldPaymentHandler extends BaseHandler {
   async run() {
     assertCanManageOldPayments(this.context, this.traceId);
@@ -90,7 +183,8 @@ export class DeleteOldPaymentHandler extends BaseHandler {
       lock: transaction.LOCK.UPDATE
     });
     const balanceBefore = latest ? Number(latest.balance_after) : 0;
-    const amount = Number(originalLedgerEntry.amount);
+    // The payment row is the current amount after any admin corrections.
+    const amount = Number(oldPayment.amount);
     const balanceAfter = Math.round((balanceBefore - amount) * 100) / 100;
     const before = oldPayment.toJSON();
 

@@ -40,6 +40,7 @@ export interface PendingCustomer {
     preferred_language: "hi" | "en";
   };
   pending: number;
+  /** Count of orders still carrying a balance, in the selected month or all-time */
   orders_count: number;
   /** Ledger day (YYYY-MM-DD) of the customer's oldest still-pending order */
   oldest_pending_date: string;
@@ -59,6 +60,9 @@ export const reportsService = {
   /** GET /api/v1/reports/months — last 12 months, newest first */
   months: () => apiRequest<{ months: MonthSummary[] }>("/api/v1/reports/months"),
 
-  /** GET /api/v1/reports/pending-customers — udhaar index with ageing */
-  pendingCustomers: () => apiRequest<PendingCustomersReport>("/api/v1/reports/pending-customers"),
+  /** GET /api/v1/reports/pending-customers?month=YYYY-MM — udhaar index with ageing */
+  pendingCustomers: (month?: string) => {
+    const query = month ? `?month=${encodeURIComponent(month)}` : "";
+    return apiRequest<PendingCustomersReport>(`/api/v1/reports/pending-customers${query}`);
+  },
 };

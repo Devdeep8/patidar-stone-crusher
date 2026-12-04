@@ -6,7 +6,8 @@ import isAdminAuthenticated from '@src/rest-resources/middlewares/isAdminAuthent
 import requestValidationMiddleware from '@src/rest-resources/middlewares/requestValidation.middleware.js';
 import {
   deleteOldPaymentSchema,
-  listOldPaymentsSchema
+  listOldPaymentsSchema,
+  updateOldPaymentAmountSchema
 } from '@src/json-schemas/oldPayments/oldPayment.schema.js';
 
 const router = Router();
@@ -17,6 +18,14 @@ router.get(
   isAdminAuthenticated(),
   requestValidationMiddleware(listOldPaymentsSchema),
   asyncHandler(OldPaymentsController.listOldPayments)
+);
+
+router.patch(
+  '/:id',
+  contextMiddleware(true),
+  isAdminAuthenticated(),
+  requestValidationMiddleware(updateOldPaymentAmountSchema),
+  asyncHandler(OldPaymentsController.updateOldPaymentAmount)
 );
 
 router.delete(

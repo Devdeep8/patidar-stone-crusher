@@ -255,13 +255,31 @@ export class MonthsReportHandler extends BaseHandler {
 
 export class PendingCustomersHandler extends BaseHandler {
   /**
-   * Udhaar index: every customer with money outstanding (any order where
-   * amount_received < total_amount), grouped per customer — pending total,
-   * pending order count, and how long the OLDEST pending order has been
-   * open (oldest_pending_date). Largest dues first, then oldest first.
+   * Udhaar index: customers with money outstanding, optionally scoped to
+   * orders from one business month. Fully paid orders are excluded so counts
+   * and ageing dates describe only outstanding orders.
    */
   async run () {
-    // HAVING (not WHERE) filters on the aggregated per-customer pending sum
+    const { month } = this.args;
+    if (month !== undefined && month !== null && month !== '') {
+      assertValidMonth(month, this.traceId);
+    }
+
+    const where = {
+      [Sequelize.Op.and]: [
+        Sequelize.where(
+          Sequelize.col('Order.amount_received'),
+          Sequelize.Op.lt,
+          Sequelize.col('Order.total_amount')
+        )
+      ]
+    };
+    if (month) {
+      const { start, end } = monthDayRange(month);
+      where.order_date = { [Sequelize.Op.gte]: start, [Sequelize.Op.lt]: end };
+    }
+
+    // HAVING remains a guard on the aggregated per-customer pending sum.
     const rows = await Order.findAll({
       attributes: [
         'customer_id',
@@ -272,6 +290,7 @@ export class PendingCustomersHandler extends BaseHandler {
         [Sequelize.fn('MIN', Sequelize.col('Order.order_date')), 'oldest_pending_date'],
         [Sequelize.fn('MAX', Sequelize.col('Order.order_date')), 'latest_order_date']
       ],
+      where,
       group: ['customer_id', 'customer.id'],
       having: Sequelize.literal('SUM(total_amount - amount_received) > 0'),
       order: [[Sequelize.literal('pending'), 'DESC'], [Sequelize.literal('oldest_pending_date'), 'ASC']],

@@ -186,12 +186,13 @@ export function ReportsView() {
   const [pending, setPending] = useState<PendingCustomersReport | null>(null);
   const [pendingLoading, setPendingLoading] = useState(false);
   const [pendingFailed, setPendingFailed] = useState(false);
+  const [pendingMonth, setPendingMonth] = useState("");
 
-  const loadPending = useCallback(async () => {
+  const loadPending = useCallback(async (targetMonth?: string) => {
     setPendingLoading(true);
     setPendingFailed(false);
     try {
-      setPending(await reportsService.pendingCustomers());
+      setPending(await reportsService.pendingCustomers(targetMonth));
     } catch {
       setPending(null);
       setPendingFailed(true);
@@ -205,7 +206,7 @@ export function ReportsView() {
   // Udhaar data loads on the tab tap (not in an effect) — first open or retry
   const openPendingTab = () => {
     setTab("pending");
-    if (!pending && !pendingLoading) loadPending();
+    if (!pending && !pendingLoading) loadPending(pendingMonth || undefined);
   };
 
   const cards = useMemo(() => {
@@ -509,79 +510,111 @@ export function ReportsView() {
             </>
           )}
         </>
-      ) : pendingLoading ? (
-        <div className="mt-4 flex min-h-40 items-center justify-center rounded-xl border-2 border-stone-200 bg-white">
-          <Loader2 className="size-10 animate-spin text-stone-400" />
-        </div>
-      ) : pendingFailed ? (
-        <div className="mt-4 rounded-xl border-2 border-stone-200 bg-white p-6 text-center">
-          <p className="text-lg font-semibold text-stone-700">{t("reports.loadFailed")}</p>
-          <button
-            type="button"
-            onClick={loadPending}
-            className="mt-4 min-h-12 rounded-xl border-2 border-orange-600 px-6 text-lg font-bold text-orange-700 hover:bg-orange-50"
-          >
-            {t("common.retry")}
-          </button>
-        </div>
-      ) : !pending || pending.items.length === 0 ? (
-        <div className="mt-4 rounded-xl border-2 border-stone-200 bg-white p-6 text-center">
-          <p className="text-lg font-semibold text-stone-700">{t("reports.noPending")}</p>
-        </div>
       ) : (
         <>
-          {/* Grand total to recover + how long the oldest due has waited */}
-          <div className="mt-4 rounded-xl border-2 border-stone-200 bg-white p-4">
-            <p className="text-base font-semibold text-stone-500">{t("reports.totalToRecover")}</p>
-            <p className="mt-1 wrap-break-word text-3xl font-extrabold tracking-tight text-red-600 sm:text-4xl">
-              {formatINR(pending.total_pending)}
-            </p>
-            {pending.oldest_pending_date ? (
-              <p className="mt-1 text-base font-semibold text-stone-500">
-                {t("reports.oldestDue", {
-                  days: String(Math.max(1, daysBetween(pending.oldest_pending_date, today))),
-                })}
-              </p>
+          <div className="mt-4 flex flex-wrap items-end gap-3">
+            <label className="grid gap-1 text-sm font-semibold text-stone-700">
+              {t("reports.udhaarMonth")}
+              <input
+                type="month"
+                max={currentMonth()}
+                value={pendingMonth}
+                onChange={(event) => {
+                  const targetMonth = event.target.value;
+                  setPendingMonth(targetMonth);
+                  loadPending(targetMonth || undefined);
+                }}
+                className="h-12 rounded-xl border-2 border-stone-300 bg-white px-3 text-base"
+              />
+            </label>
+            {pendingMonth ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingMonth("");
+                  loadPending();
+                }}
+                className="min-h-12 rounded-xl border-2 border-stone-300 bg-white px-4 text-base font-bold text-stone-700 hover:bg-stone-50"
+              >
+                {t("reports.allMonths")}
+              </button>
             ) : null}
           </div>
+          {pendingLoading ? (
+            <div className="mt-4 flex min-h-40 items-center justify-center rounded-xl border-2 border-stone-200 bg-white">
+              <Loader2 className="size-10 animate-spin text-stone-400" />
+            </div>
+          ) : pendingFailed ? (
+            <div className="mt-4 rounded-xl border-2 border-stone-200 bg-white p-6 text-center">
+              <p className="text-lg font-semibold text-stone-700">{t("reports.loadFailed")}</p>
+              <button
+                type="button"
+                onClick={() => loadPending(pendingMonth || undefined)}
+                className="mt-4 min-h-12 rounded-xl border-2 border-orange-600 px-6 text-lg font-bold text-orange-700 hover:bg-orange-50"
+              >
+                {t("common.retry")}
+              </button>
+            </div>
+          ) : !pending || pending.items.length === 0 ? (
+            <div className="mt-4 rounded-xl border-2 border-stone-200 bg-white p-6 text-center">
+              <p className="text-lg font-semibold text-stone-700">{t("reports.noPending")}</p>
+            </div>
+          ) : (
+            <>
+              {/* Grand total to recover + how long the oldest due has waited */}
+              <div className="mt-4 rounded-xl border-2 border-stone-200 bg-white p-4">
+                <p className="text-base font-semibold text-stone-500">{t("reports.totalToRecover")}</p>
+                <p className="mt-1 wrap-break-word text-3xl font-extrabold tracking-tight text-red-600 sm:text-4xl">
+                  {formatINR(pending.total_pending)}
+                </p>
+                {pending.oldest_pending_date ? (
+                  <p className="mt-1 text-base font-semibold text-stone-500">
+                    {t("reports.oldestDue", {
+                      days: String(Math.max(1, daysBetween(pending.oldest_pending_date, today))),
+                    })}
+                  </p>
+                ) : null}
+              </div>
 
-          <ul className="mt-4 space-y-3">
-            {pending.items.map((item) => {
-              const ageDays = Math.max(1, daysBetween(item.oldest_pending_date, today));
-              return (
-                <li key={item.customer.id}>
-                  <Link
-                    href={`/customers/${item.customer.id}`}
-                    className="flex items-center gap-3 rounded-xl border-2 border-stone-200 bg-white p-4 hover:border-orange-300 active:bg-orange-50"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-lg font-bold text-stone-900 sm:text-xl">{item.customer.name}</p>
-                      <p className="truncate text-base text-stone-600 sm:text-lg">{item.customer.phone}</p>
-                      <p className="mt-1 text-base text-stone-500">
-                        {t("reports.pendingSince", {
-                          date: monthLabel(item.oldest_pending_date.slice(0, 7), lang),
-                        })}
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className="text-xl font-extrabold text-red-600 sm:text-2xl">{formatINR(item.pending)}</p>
-                      <p
-                        className={`mt-1 inline-block rounded-lg px-2 py-1 text-sm font-bold ${
-                          ageDays > 30
-                            ? "bg-red-100 text-red-700"
-                            : ageDays > 7
-                              ? "bg-orange-100 text-orange-700"
-                              : "bg-stone-100 text-stone-600"
-                        }`}
+              <ul className="mt-4 space-y-3">
+                {pending.items.map((item) => {
+                  const ageDays = Math.max(1, daysBetween(item.oldest_pending_date, today));
+                  return (
+                    <li key={item.customer.id}>
+                      <Link
+                        href={`/customers/${item.customer.id}`}
+                        className="flex items-center gap-3 rounded-xl border-2 border-stone-200 bg-white p-4 hover:border-orange-300 active:bg-orange-50"
                       >
-                        {t("reports.daysPending", { days: String(ageDays) })}
-                      </p>
-                    </div>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-lg font-bold text-stone-900 sm:text-xl">{item.customer.name}</p>
+                          <p className="truncate text-base text-stone-600 sm:text-lg">{item.customer.phone}</p>
+                          <p className="mt-1 text-base text-stone-500">
+                            {t("reports.pendingSince", {
+                              date: monthLabel(item.oldest_pending_date.slice(0, 7), lang),
+                            })}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="text-xl font-extrabold text-red-600 sm:text-2xl">{formatINR(item.pending)}</p>
+                          <p
+                            className={`mt-1 inline-block rounded-lg px-2 py-1 text-sm font-bold ${
+                              ageDays > 30
+                                ? "bg-red-100 text-red-700"
+                                : ageDays > 7
+                                  ? "bg-orange-100 text-orange-700"
+                                  : "bg-stone-100 text-stone-600"
+                            }`}
+                          >
+                            {t("reports.daysPending", { days: String(ageDays) })}
+                          </p>
+                        </div>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
         </>
       )}
     </main>

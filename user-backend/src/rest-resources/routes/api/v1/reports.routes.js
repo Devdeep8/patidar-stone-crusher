@@ -38,8 +38,8 @@ router.get(
 );
 
 /**
- * @route   GET /api/v1/reports/pending-customers
- * @desc    Customers with outstanding udhaar, largest dues first, with ageing
+ * @route   GET /api/v1/reports/pending-customers?month=YYYY-MM
+ * @desc    Customers with outstanding udhaar, optionally filtered by order month
  * @access  Private (read — no transaction)
  */
 router.get(
@@ -47,6 +47,7 @@ router.get(
   contextMiddleware(false),
   isUserAuthenticated(),
   hasRole("partner"),
+  requestValidationMiddleware(monthlyReportSchema),
   asyncHandler(ReportsController.pendingCustomers)
 );
 
