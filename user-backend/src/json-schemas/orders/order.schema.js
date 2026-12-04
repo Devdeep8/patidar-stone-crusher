@@ -57,11 +57,12 @@ export const updateOrderSchema = {
     }
   },
   bodySchema: {
+    // Structural hygiene only — "at least one field" and the
+    // received ≤ total rule live in the service handler
     type: 'object',
-    required: ['amount_received'],
     additionalProperties: false,
     properties: {
-      amount_received: { type: 'number', minimum: 0 }
+      amount_received: { type: 'number', exclusiveMinimum: 0 }
     }
   }
 };

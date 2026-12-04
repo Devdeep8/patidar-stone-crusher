@@ -9,7 +9,9 @@ export interface CashTransaction {
     | "order_payment"
     | "order_payment_reversal"
     | "expense"
+    | "expense_reversal"
     | "old_payment"
+    | "old_payment_reversal"
     | "manual_adjustment";
   direction: "in" | "out";
   amount: number;
@@ -17,6 +19,10 @@ export interface CashTransaction {
   balance_after: number;
   ref_type: string | null;
   ref_id: string | null;
+  order_id: string | null;
+  customer_id: string | null;
+  order_no: number | null;
+  customer_name: string | null;
   note: string | null;
   created_by: string | null;
   created_at: string;

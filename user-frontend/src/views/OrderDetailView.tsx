@@ -1,8 +1,8 @@
 "use client";
 
 // src/views/OrderDetailView.tsx
-// Simple order detail + payment editor: mark fully paid with one tap, or
-// enter an updated received amount. Status is recomputed by the server.
+// Order detail + payment collection. Staff can record new money received;
+// order amount corrections are reserved for the admin app.
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { CheckCircle2, ChevronLeft, Loader2 } from "lucide-react";
@@ -33,7 +33,7 @@ export function OrderDetailView() {
     try {
       const found = await ordersService.getById(id);
       setOrder(found);
-      setReceivedInput(found.amount_received ? String(found.amount_received) : "");
+      setReceivedInput("");
     } catch {
       setFailed(true);
     } finally {
@@ -45,14 +45,14 @@ export function OrderDetailView() {
     load();
   }, [load]);
 
-  async function updatePayment(amount: number) {
+  async function recordPayment(amount: number) {
     if (!order || saving) return;
     setSaving(true);
     setError(null);
     try {
-      const updated = await ordersService.updateReceived(order.id, amount);
+      const updated = await ordersService.updateReceived(order.id, order.amount_received + amount);
       setOrder(updated);
-      setReceivedInput(updated.amount_received ? String(updated.amount_received) : "");
+      setReceivedInput("");
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
     } catch {
@@ -155,44 +155,47 @@ export function OrderDetailView() {
         </dl>
       </div>
 
-      {/* Payment editor */}
+      {/* Record a new payment; historical amounts can only be corrected in admin. */}
       <div className="mt-4 space-y-4 rounded-2xl border-2 border-stone-200 bg-white p-5">
+        <div>
+          <label htmlFor="received" className="mb-1.5 block text-lg font-semibold text-stone-800">
+            {t("orderDetail.newPayment")}
+          </label>
+          <Input
+            id="received"
+            type="number"
+            inputMode="decimal"
+            min={0}
+            step="0.01"
+            value={receivedInput}
+            onChange={(e) => setReceivedInput(e.target.value)}
+          />
+        </div>
+
+        <button
+          type="button"
+          disabled={
+            saving ||
+            receivedInput === "" ||
+            !(Number(receivedInput) > 0) ||
+            Number(receivedInput) > balance
+          }
+          onClick={() => recordPayment(Number(receivedInput))}
+          className="min-h-14 w-full rounded-xl border-2 border-orange-600 px-5 text-xl font-bold text-orange-700 hover:bg-orange-50 active:bg-orange-100 disabled:opacity-60"
+        >
+          {saving ? t("orderDetail.recordingPayment") : t("orderDetail.recordPayment")}
+        </button>
+
         {!fullyPaid ? (
           <button
             type="button"
             disabled={saving}
-            onClick={() => updatePayment(order.total_amount)}
+            onClick={() => recordPayment(balance)}
             className="h-16 w-full rounded-xl bg-green-600 text-2xl font-extrabold text-white hover:bg-green-700 active:bg-green-800 disabled:opacity-60"
           >
             {t("orderDetail.markPaid")}
           </button>
         ) : null}
-
-        <div>
-          <label htmlFor="received" className="mb-1.5 block text-lg font-semibold text-stone-800">
-            {t("orderDetail.editReceived")}
-          </label>
-          <div className="flex gap-3">
-            <Input
-              id="received"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step={1}
-              value={receivedInput}
-              onChange={(e) => setReceivedInput(e.target.value)}
-              className="flex-1"
-            />
-            <button
-              type="button"
-              disabled={saving || receivedInput === ""}
-              onClick={() => updatePayment(Number(receivedInput))}
-              className="min-h-14 shrink-0 rounded-xl border-2 border-orange-600 px-5 text-xl font-bold text-orange-700 hover:bg-orange-50 active:bg-orange-100 disabled:opacity-60"
-            >
-              {saving ? t("orderDetail.updating") : t("orderDetail.update")}
-            </button>
-          </div>
-        </div>
 
         {error ? (
           <p role="alert" className="rounded-xl border-2 border-red-300 bg-red-50 px-4 py-3 text-lg font-semibold text-red-700">

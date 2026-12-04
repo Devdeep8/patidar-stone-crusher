@@ -8,7 +8,9 @@ export const CASH_TRANSACTION_TYPES = [
   'order_payment', // money received against an order
   'order_payment_reversal', // amount_received reduced on an order (correction)
   'expense', // money paid out (diesel, wages, …)
+  'expense_reversal', // expense entry deleted — money returned to the box
   'old_payment', // money received for a pre-app order (no order row)
+  'old_payment_reversal', // old-payment entry deleted — money removed from the box
   'manual_adjustment' // opening balance / counted-cash correction
 ];
 
@@ -60,6 +62,31 @@ export default (sequelize, DataTypes) => {
       type: DataTypes.UUID,
       allowNull: true
     },
+    order_id: {
+      // Real FK to orders — set on order_payment/order_payment_reversal
+      // entries so a ledger row traces to its order directly. NULL for
+      // expenses, old payments and manual adjustments.
+      type: DataTypes.UUID,
+      allowNull: true,
+      references: {
+        model: 'orders',
+        key: 'id'
+      },
+      onUpdate: 'CASCADE',
+      onDelete: 'RESTRICT'
+    },
+    customer_id: {
+      // Real FK to customers — the order's customer, denormalized onto the
+      // ledger row so day-book joins and per-customer lookups stay simple
+      type: DataTypes.UUID,
+      allowNull: true,
+      references: {
+        model: 'customers',
+        key: 'id'
+      },
+      onUpdate: 'CASCADE',
+      onDelete: 'RESTRICT'
+    },
     note: {
       type: DataTypes.STRING(500),
       allowNull: true
@@ -75,6 +102,13 @@ export default (sequelize, DataTypes) => {
     timestamps: true
   });
 
+  // Day-book joins: entry → its order (#no) → the customer name. The FK
+  // columns are owned by the migration; the association mirrors them.
+  CashTransaction.associate = (models) => {
+    CashTransaction.belongsTo(models.Order, { foreignKey: 'orderId', as: 'order', onDelete: 'RESTRICT' });
+    CashTransaction.belongsTo(models.Customer, { foreignKey: 'customerId', as: 'customer', onDelete: 'RESTRICT' });
+  };
+
   // Serialize to the API contract: snake_case keys, plain numbers
   CashTransaction.prototype.toJSON = function () {
     const values = { ...this.get() };
@@ -88,6 +122,12 @@ export default (sequelize, DataTypes) => {
       balance_after: Number(values.balance_after),
       ref_type: values.ref_type ?? null,
       ref_id: values.ref_id ?? null,
+      order_id: values.order_id ?? values.orderId ?? null,
+      customer_id: values.customer_id ?? values.customerId ?? null,
+      // Flattened from the joined order/customer — null when this entry has
+      // no order (expenses, old payments, manual adjustments)
+      order_no: values.order ? values.order.order_no : null,
+      customer_name: values.customer ? values.customer.name : null,
       note: values.note ?? null,
       created_by: values.created_by ?? null,
       created_at: values.createdAt,

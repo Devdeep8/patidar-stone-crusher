@@ -17,10 +17,26 @@ import { AppError } from '@src/errors/app.error.js';
 import Errors from '@src/errors/errorCodes.js';
 import { isValidDateString, todayInBusinessTimeZone } from '@src/helpers/time.helpers.js';
 
-const { CashTransaction } = db;
+const { CashTransaction, Order, Customer } = db;
 
 const NOTE_MAX_LENGTH = 500;
 const AMOUNT_MAX = 9999999;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Optional real FK — order/customer ids come from the caller's already-loaded
+// rows, but validate the shape so a caller bug fails loudly, not as a cryptic
+// Postgres FK error.
+const parseOptionalUuid = (value, field, traceId) => {
+  if (value === undefined || value === null || value === '') return null;
+  if (!UUID_PATTERN.test(value)) {
+    throw new AppError(Errors.INVALID_INPUT, {
+      traceId,
+      field,
+      message: `${field} must be a valid UUID`
+    });
+  }
+  return value;
+};
 
 export class CreateCashTransactionHandler extends BaseHandler {
   /**
@@ -29,15 +45,17 @@ export class CreateCashTransactionHandler extends BaseHandler {
    * the caller's transaction.
    *
    * args:
-   *   type       order_payment | order_payment_reversal | expense | old_payment | manual_adjustment
-   *   direction  'in' | 'out'
-   *   amount     positive number
-   *   date       optional business day YYYY-MM-DD (defaults to today — the
-   *              day the money is entered; an unpaid November order paid in
-   *              December lands in December's ledger)
-   *   refType    'order' | 'expense' | 'old_payment' | null
-   *   refId      UUID of the source row
-   *   note       free text
+   *   type        order_payment | order_payment_reversal | expense | old_payment | manual_adjustment
+   *   direction   'in' | 'out'
+   *   amount      positive number
+   *   date        optional business day YYYY-MM-DD (defaults to today — the
+   *               day the money is entered; an unpaid November order paid in
+   *               December lands in December's ledger)
+   *   refType     'order' | 'expense' | 'old_payment' | null
+   *   refId       UUID of the source row
+   *   order_id    optional UUID — real FK, order entries only
+   *   customer_id optional UUID — real FK, the order's customer
+   *   note        free text
    */
   async run () {
     const {
@@ -47,9 +65,14 @@ export class CreateCashTransactionHandler extends BaseHandler {
       date,
       ref_type: refType,
       ref_id: refId,
+      order_id: orderId,
+      customer_id: customerId,
       note
     } = this.args;
     const t = this.dbTransaction;
+
+    const validOrderId = parseOptionalUuid(orderId, 'order_id', this.traceId);
+    const validCustomerId = parseOptionalUuid(customerId, 'customer_id', this.traceId);
 
     const parsedAmount = Number(amount);
     if (!(parsedAmount > 0) || parsedAmount > AMOUNT_MAX) {
@@ -96,6 +119,8 @@ export class CreateCashTransactionHandler extends BaseHandler {
         balance_after: balanceAfter,
         ref_type: refType ?? null,
         ref_id: refId ?? null,
+        order_id: validOrderId,
+        customer_id: validCustomerId,
         note: validNote,
         created_by: this.context?.userId ?? null
       },
@@ -122,6 +147,12 @@ export class ListCashTransactionsHandler extends BaseHandler {
 
     const transactions = await CashTransaction.findAll({
       where: { transaction_date: day },
+      include: [
+        // Flattened by toJSON into order_no / customer_name — the day-book
+        // table shows "which order, which customer" for every entry
+        { model: Order, as: 'order', attributes: ['id', 'order_no'] },
+        { model: Customer, as: 'customer', attributes: ['id', 'name'] }
+      ],
       order: [['created_at', 'ASC'], ['id', 'ASC']]
     });
 

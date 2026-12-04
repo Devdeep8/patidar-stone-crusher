@@ -6,6 +6,7 @@ import {
   IconArticle,
   IconLayoutDashboard,
   IconNotes,
+  IconReceipt,
   IconShieldLock,
   IconUser,
   IconUsers
@@ -32,6 +33,12 @@ export const NAV_SECTIONS: NavSection[] = [
     url: "/dashboard",
     icon: IconLayoutDashboard,
     permission: "dashboard.view"
+  },
+  {
+    title: "Orders",
+    url: "/orders",
+    icon: IconReceipt,
+    permission: "orders.view"
   },
   {
     title: "CMS",

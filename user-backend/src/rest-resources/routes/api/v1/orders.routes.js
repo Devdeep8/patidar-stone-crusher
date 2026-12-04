@@ -55,7 +55,7 @@ router.get(
 
 /**
  * @route   PATCH /api/v1/orders/:id
- * @desc    Update amount_received (status recomputed server-side)
+ * @desc    Record additional amount received for an order
  * @access  Private
  */
 router.patch(

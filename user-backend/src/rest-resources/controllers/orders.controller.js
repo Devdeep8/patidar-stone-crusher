@@ -30,7 +30,7 @@ class OrdersController {
     sendResponse({ req, res, next }, result, 'Order retrieved successfully');
   }
 
-  /** PATCH /api/v1/orders/:id — update amount_received, status recomputed */
+  /** PATCH /api/v1/orders/:id — record additional payment received */
   static async updateReceived(req, res, next) {
     const result = await UpdateOrderReceivedHandler.execute(
       { ...req.params, ...req.body },

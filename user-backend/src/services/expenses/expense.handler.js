@@ -146,13 +146,32 @@ export class ListExpensesHandler extends BaseHandler {
 
 export class DeleteExpenseHandler extends BaseHandler {
   /**
-   * Disabled — expenses are permanent cash-ledger entries and can never be
-   * deleted. A wrong entry is corrected with a balancing entry, not removed.
+   * Remove an expense entry without changing its historical cash-ledger row.
    */
   async run () {
-    throw new AppError(Errors.INVALID_INPUT, {
-      traceId: this.traceId,
-      message: 'Expenses cannot be deleted — they are permanent ledger entries'
-    });
+    const { id } = this.args;
+    const t = this.dbTransaction;
+
+    // Row-locked so concurrent deletes cannot remove the same entry twice.
+    const expense = await Expense.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!expense) {
+      throw new AppError(Errors.NOT_FOUND, {
+        traceId: this.traceId,
+        message: 'Expense not found'
+      });
+    }
+
+    const before = expense.toJSON();
+
+    await expense.destroy({ transaction: t });
+
+    emitEvent(EVENTS.ENTITY_DELETED, {
+      ...auditActor(this.context),
+      entity: 'expense',
+      entityId: expense.id,
+      before
+    }, this.context);
+
+    return { id: expense.id, deleted: true };
   }
 }

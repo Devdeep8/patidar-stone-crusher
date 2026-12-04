@@ -62,7 +62,7 @@ export const ordersService = {
   create: (payload: CreateOrderPayload) =>
     apiRequest<Order>("/api/v1/orders", { method: "POST", body: payload }),
 
-  /** PATCH /api/v1/orders/:id — update amount_received; status recomputed server-side */
+  /** PATCH /api/v1/orders/:id — record the new cumulative received total. */
   updateReceived: (id: string, amount_received: number) =>
     apiRequest<Order>(`/api/v1/orders/${id}`, { method: "PATCH", body: { amount_received } }),
 };

@@ -255,6 +255,8 @@ export class CreateOrderHandler extends BaseHandler {
         amount: Number(amountReceived),
         ref_type: 'order',
         ref_id: order.id,
+        order_id: order.id,
+        customer_id: customer.id,
         note: `Order #${order.order_no} advance`
       });
     }
@@ -306,45 +308,59 @@ export class GetOrderHandler extends BaseHandler {
 
 export class UpdateOrderReceivedHandler extends BaseHandler {
   /**
-   * Record a payment: update amount_received. Status is never written —
-   * it is recomputed from the amounts on every response.
+   * Record a payment collected by staff. Staff may add a new receipt but
+   * cannot rewrite prior receipts or change the order total; those
+   * corrections are reserved for the admin backend.
    */
   async run () {
     const { id, amount_received: amountReceived } = this.args;
     const t = this.dbTransaction;
 
-    const order = await findOrderWithCustomer(id, t);
+    const order = await Order.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
     if (!order) {
       throw new AppError(Errors.NOT_FOUND, { traceId: this.traceId, message: 'Order not found' });
     }
 
-    // Snapshot the pre-update state for the audit diff
     const previousOrder = order.toJSON();
-
-    if (Number(amountReceived) > Number(order.total_amount)) {
+    const previousTotal = Number(previousOrder.total_amount);
+    const previousReceived = Number(previousOrder.amount_received);
+    const parsedReceived = Number(amountReceived);
+    if (!Number.isFinite(parsedReceived)) {
+      throw new AppError(Errors.INVALID_INPUT, {
+        traceId: this.traceId,
+        field: 'amount_received',
+        message: 'amount_received must be a valid number'
+      });
+    }
+    const newReceived = Math.round(parsedReceived * 100) / 100;
+    if (newReceived <= previousReceived) {
+      throw new AppError(Errors.INVALID_INPUT, {
+        traceId: this.traceId,
+        field: 'amount_received',
+        message: 'New received total must be greater than the amount already received; admins handle corrections'
+      });
+    }
+    if (newReceived > previousTotal) {
       throw new AppError(Errors.INVALID_INPUT, {
         traceId: this.traceId,
         message: 'amount_received cannot exceed total_amount'
       });
     }
 
-    order.amount_received = amountReceived;
+    order.amount_received = Math.round(newReceived * 100) / 100;
     await order.save({ fields: ['amount_received'], transaction: t });
 
-    // Cash ledger: the change in amount_received is money moving TODAY
-    // (increase = payment received, decrease = correction reversal).
-    const previousReceived = Number(previousOrder.amount_received);
-    const delta = Math.round((Number(amountReceived) - previousReceived) * 100) / 100;
-    if (delta !== 0) {
-      await this.callHandler(CreateCashTransactionHandler, {
-        type: delta > 0 ? 'order_payment' : 'order_payment_reversal',
-        direction: delta > 0 ? 'in' : 'out',
-        amount: Math.abs(delta),
-        ref_type: 'order',
-        ref_id: id,
-        note: `Order #${order.order_no}: received ${amountReceived} (was ${previousReceived})`
-      });
-    }
+    const delta = Math.round((Number(order.amount_received) - previousReceived) * 100) / 100;
+    await this.callHandler(CreateCashTransactionHandler, {
+      type: 'order_payment',
+      direction: 'in',
+      amount: delta,
+      ref_type: 'order',
+      ref_id: id,
+      order_id: id,
+      customer_id: order.customerId ?? previousOrder.customer_id,
+      note: `Order #${order.order_no} payment`
+    });
 
     emitEvent(EVENTS.ENTITY_UPDATED, {
       ...auditActor(this.context),

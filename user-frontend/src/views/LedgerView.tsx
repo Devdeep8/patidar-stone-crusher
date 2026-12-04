@@ -2,10 +2,8 @@
 
 // src/views/LedgerView.tsx
 // Cash day-book (partner only): every money movement for the selected day
-// in posted order — payment received, expense paid, old payment — each with
-// the balance before/after it, so the running "money in hand" is always
-// visible. Read-only; entries are created wherever money moves (orders,
-// expenses, old payments).
+// in posted order — payment received, expense paid, old payment — with
+// transaction/order/customer details and the balance before/after each entry.
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDownLeft, ArrowUpRight, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Loader2, Wallet } from "lucide-react";
@@ -33,7 +31,9 @@ const TYPE_LABEL_KEYS: Record<CashTransaction["type"], string> = {
   order_payment: "ledger.typeOrderPayment",
   order_payment_reversal: "ledger.typeOrderReversal",
   expense: "ledger.typeExpense",
+  expense_reversal: "ledger.typeExpenseReversal",
   old_payment: "ledger.typeOldPayment",
+  old_payment_reversal: "ledger.typeOldPaymentReversal",
   manual_adjustment: "ledger.typeAdjustment"
 };
 
@@ -186,52 +186,77 @@ export function LedgerView() {
             {t("ledger.emptyDay")}
           </p>
         ) : (
-          <ul className="divide-y-2 divide-stone-100">
-            {transactions.map((txn) => {
-              const isIn = txn.direction === "in";
-              return (
-                <li key={txn.id} className="flex items-center gap-3 p-3 sm:p-4">
-                  <span
-                    className={`flex size-10 shrink-0 items-center justify-center rounded-full ${
-                      isIn ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
-                    }`}
-                  >
-                    {isIn ? (
-                      <ArrowDownLeft className="size-5" />
-                    ) : (
-                      <ArrowUpRight className="size-5" />
-                    )}
-                  </span>
-
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold text-stone-900 sm:text-base">
-                      {t(TYPE_LABEL_KEYS[txn.type])}
-                    </p>
-                    {txn.note ? (
-                      <p className="truncate text-xs text-stone-500">{txn.note}</p>
-                    ) : null}
-                  </div>
-
-                  <div className="shrink-0 text-right">
-                    <p
-                      className={`text-sm font-bold sm:text-base ${
-                        isIn ? "text-green-700" : "text-red-700"
-                      }`}
-                    >
-                      {isIn ? "+" : "−"}
-                      {formatINR(txn.amount)}
-                    </p>
-                    <p className="text-xs text-stone-500">
-                      {t("ledger.balanceAfter")}:{" "}
-                      <span className="font-semibold text-stone-700">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] border-collapse text-left">
+              <thead className="bg-stone-50 text-xs font-bold text-stone-500">
+                <tr>
+                  <th scope="col" className="px-3 py-3">{t("ledger.transactionId")}</th>
+                  <th scope="col" className="px-3 py-3">{t("ledger.orderId")}</th>
+                  <th scope="col" className="px-3 py-3">{t("ledger.customer")}</th>
+                  <th scope="col" className="px-3 py-3">{t("ledger.flow")}</th>
+                  <th scope="col" className="px-3 py-3 text-right">{t("ledger.amount")}</th>
+                  <th scope="col" className="px-3 py-3 text-right">{t("ledger.balanceBefore")}</th>
+                  <th scope="col" className="px-3 py-3 text-right">{t("ledger.balanceAfter")}</th>
+                  <th scope="col" className="px-3 py-3">{t("ledger.time")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100">
+                {transactions.map((txn) => {
+                  const isIn = txn.direction === "in";
+                  return (
+                    <tr key={txn.id} className="align-top text-sm">
+                      <td className="px-3 py-3">
+                        <span className="font-semibold text-stone-800" title={txn.id}>
+                          {txn.id.slice(0, 8)}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3">
+                        {txn.order_id ? (
+                          <button
+                            type="button"
+                            onClick={() => router.push(`/orders/${txn.order_id}`)}
+                            className="font-bold text-orange-700 underline decoration-orange-300 underline-offset-2"
+                            title={txn.order_id}
+                          >
+                            {txn.order_no != null ? `#${txn.order_no}` : txn.order_id.slice(0, 8)}
+                          </button>
+                        ) : (
+                          <span className="text-stone-400">—</span>
+                        )}
+                      </td>
+                      <td className="max-w-36 truncate px-3 py-3 font-semibold text-stone-800">
+                        {txn.customer_name ?? "—"}
+                      </td>
+                      <td className="px-3 py-3">
+                        <span className={`inline-flex items-center gap-1 font-semibold ${isIn ? "text-green-700" : "text-red-700"}`}>
+                          {isIn ? <ArrowDownLeft className="size-4" /> : <ArrowUpRight className="size-4" />}
+                          {isIn ? t("ledger.moneyIn") : t("ledger.moneyOut")}
+                        </span>
+                        <p className="mt-1 whitespace-nowrap text-xs text-stone-500">{t(TYPE_LABEL_KEYS[txn.type])}</p>
+                        {txn.note ? <p className="max-w-32 truncate text-xs text-stone-500" title={txn.note}>{txn.note}</p> : null}
+                      </td>
+                      <td className={`whitespace-nowrap px-3 py-3 text-right font-bold ${isIn ? "text-green-700" : "text-red-700"}`}>
+                        {isIn ? "+" : "−"}{formatINR(txn.amount)}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3 text-right text-stone-700">
+                        {formatINR(txn.balance_before)}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3 text-right font-semibold text-stone-800">
                         {formatINR(txn.balance_after)}
-                      </span>
-                    </p>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3 text-stone-700">
+                        {new Date(txn.created_at).toLocaleTimeString(lang === "hi" ? "hi-IN" : "en-IN", {
+                          hour: "numeric",
+                          minute: "2-digit",
+                          timeZone: "Asia/Kolkata",
+                        })}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
 

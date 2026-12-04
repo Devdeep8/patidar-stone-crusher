@@ -156,13 +156,32 @@ export class ListOldPaymentsHandler extends BaseHandler {
 
 export class DeleteOldPaymentHandler extends BaseHandler {
   /**
-   * Disabled — old payments are permanent cash-ledger entries and can never
-   * be deleted. A wrong entry is corrected with a balancing entry, not removed.
+   * Remove an old-payment entry without changing its historical cash-ledger row.
    */
   async run () {
-    throw new AppError(Errors.INVALID_INPUT, {
-      traceId: this.traceId,
-      message: 'Old payments cannot be deleted — they are permanent ledger entries'
-    });
+    const { id } = this.args;
+    const t = this.dbTransaction;
+
+    // Row-locked so concurrent deletes cannot remove the same entry twice.
+    const oldPayment = await OldPayment.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!oldPayment) {
+      throw new AppError(Errors.NOT_FOUND, {
+        traceId: this.traceId,
+        message: 'Old payment not found'
+      });
+    }
+
+    const before = oldPayment.toJSON();
+
+    await oldPayment.destroy({ transaction: t });
+
+    emitEvent(EVENTS.ENTITY_DELETED, {
+      ...auditActor(this.context),
+      entity: 'old_payment',
+      entityId: oldPayment.id,
+      before
+    }, this.context);
+
+    return { id: oldPayment.id, deleted: true };
   }
 }
