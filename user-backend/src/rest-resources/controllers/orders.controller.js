@@ -4,7 +4,8 @@ import {
   CreateOrderHandler,
   ListOrdersHandler,
   GetOrderHandler,
-  UpdateOrderReceivedHandler
+  UpdateOrderReceivedHandler,
+  CorrectOrderFinancialsHandler
 } from '@src/services/orders/order.handler.js';
 import { todayInBusinessTimeZone } from '@src/helpers/time.helpers.js';
 
@@ -37,6 +38,15 @@ class OrdersController {
       req.context
     );
     sendResponse({ req, res, next }, result, 'Order updated successfully');
+  }
+
+  /** PATCH /api/v1/orders/:id/correction — audit a rate, total, or receipt correction */
+  static async correctFinancials(req, res, next) {
+    const result = await CorrectOrderFinancialsHandler.execute(
+      { ...req.params, ...req.body },
+      req.context
+    );
+    sendResponse({ req, res, next }, result, 'Order correction recorded successfully');
   }
 }
 

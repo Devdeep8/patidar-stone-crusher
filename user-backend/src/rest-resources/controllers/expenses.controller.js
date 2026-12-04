@@ -2,7 +2,9 @@
 import { sendResponse } from '@src/helpers/response.helpers.js';
 import {
   CreateExpenseHandler,
-  ListExpensesHandler
+  ListExpensesHandler,
+  DeleteExpenseHandler,
+  ReverseExpenseHandler
 } from '@src/services/expenses/expense.handler.js';
 import { todayInBusinessTimeZone } from '@src/helpers/time.helpers.js';
 
@@ -20,6 +22,18 @@ class ExpensesController {
       req.context
     );
     sendResponse({ req, res, next }, result, 'Expenses retrieved successfully');
+  }
+
+  /** DELETE /api/v1/expenses/:id — legacy deletion path, intentionally disabled */
+  static async deleteExpense(req, res, next) {
+    const result = await DeleteExpenseHandler.execute({ ...req.params }, req.context);
+    sendResponse({ req, res, next }, result, 'Expense deletion is disabled');
+  }
+
+  /** POST /api/v1/expenses/:id/reversal — offset an expense without deleting it */
+  static async reverseExpense(req, res, next) {
+    const result = await ReverseExpenseHandler.execute({ ...req.params }, req.context);
+    sendResponse({ req, res, next }, result, 'Expense reversal recorded successfully');
   }
 }
 

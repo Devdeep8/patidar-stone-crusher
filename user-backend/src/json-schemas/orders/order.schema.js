@@ -66,3 +66,23 @@ export const updateOrderSchema = {
     }
   }
 };
+
+export const correctOrderFinancialsSchema = {
+  paramsSchema: {
+    type: 'object',
+    required: ['id'],
+    properties: {
+      id: { type: 'string', format: 'uuid' }
+    }
+  },
+  bodySchema: {
+    type: 'object',
+    required: ['rate', 'total_amount', 'amount_received'],
+    additionalProperties: false,
+    properties: {
+      rate: { type: 'number', minimum: 0 },
+      total_amount: { type: 'number', exclusiveMinimum: 0 },
+      amount_received: { type: 'number', minimum: 0 }
+    }
+  }
+};

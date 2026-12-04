@@ -8,7 +8,7 @@ export const CASH_TRANSACTION_TYPES = [
   'order_payment', // money received against an order
   'order_payment_reversal', // amount_received reduced on an order (correction)
   'expense', // money paid out (diesel, wages, …)
-  'expense_reversal', // expense entry deleted — money returned to the box
+  'expense_reversal', // correction of a previously recorded expense
   'old_payment', // money received for a pre-app order (no order row)
   'old_payment_reversal', // old-payment entry deleted — money removed from the box
   'manual_adjustment' // opening balance / counted-cash correction

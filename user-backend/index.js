@@ -14,7 +14,7 @@ const PORT =
 const server = createServer(app);
 
 server.listen(PORT, () => {
-  Logger.info(`HTTP server listening on http://localhost:${PORT}`);
+  Logger.info(`HTTP server listening on ${PORT}`);
 });
 
 // Graceful Shutdown Implementation

@@ -33,6 +33,7 @@ const VILLAGE_MAX_LENGTH = 100;
 const QUANTITY_MIN = 1;
 const QUANTITY_MAX = 999;
 const RATE_MAX = 9999999;
+const TOTAL_AMOUNT_MAX = 9999999999.99;
 const GRADE_MAX_LENGTH = 50;
 const NOTE_MAX_LENGTH = 500;
 
@@ -361,6 +362,89 @@ export class UpdateOrderReceivedHandler extends BaseHandler {
       customer_id: order.customerId ?? previousOrder.customer_id,
       note: `Order #${order.order_no} payment`
     });
+
+    emitEvent(EVENTS.ENTITY_UPDATED, {
+      ...auditActor(this.context),
+      entity: 'order',
+      entityId: id,
+      before: previousOrder,
+      after: order.toJSON()
+    }, this.context);
+
+    await order.reload({
+      include: [{ model: Customer, as: 'customer' }],
+      transaction: t
+    });
+    return order;
+  }
+}
+
+export class CorrectOrderFinancialsHandler extends BaseHandler {
+  /**
+   * Correct an order's rate and total while recording any receipt change in
+   * the append-only cash ledger. Intended for partner-authorized corrections.
+   */
+  async run () {
+    const { id, rate, total_amount: totalAmount, amount_received: amountReceived } = this.args;
+    const t = this.dbTransaction;
+
+    const order = await Order.findByPk(id, {
+      include: [{ model: Customer, as: 'customer' }],
+      transaction: t,
+      lock: t.LOCK.UPDATE
+    });
+    if (!order) {
+      throw new AppError(Errors.NOT_FOUND, { traceId: this.traceId, message: 'Order not found' });
+    }
+
+    const validRate = Number(rate);
+    if (!Number.isFinite(validRate) || validRate < 0 || validRate > RATE_MAX) {
+      throw new AppError(Errors.INVALID_INPUT, {
+        traceId: this.traceId,
+        field: 'rate',
+        message: `Rate must be a number between 0 and ${RATE_MAX}`
+      });
+    }
+
+    const validTotal = Number(totalAmount);
+    if (!Number.isFinite(validTotal) || validTotal <= 0 || validTotal > TOTAL_AMOUNT_MAX) {
+      throw new AppError(Errors.INVALID_INPUT, {
+        traceId: this.traceId,
+        field: 'total_amount',
+        message: `total_amount must be greater than 0 and at most ${TOTAL_AMOUNT_MAX}`
+      });
+    }
+
+    const validReceived = Number(amountReceived);
+    if (!Number.isFinite(validReceived) || validReceived < 0 || validReceived > validTotal) {
+      throw new AppError(Errors.INVALID_INPUT, {
+        traceId: this.traceId,
+        field: 'amount_received',
+        message: 'amount_received must be between 0 and total_amount'
+      });
+    }
+
+    const previousOrder = order.toJSON();
+    order.rate = validRate;
+    order.total_amount = validTotal;
+    order.amount_received = validReceived;
+    await order.save({
+      fields: ['rate', 'total_amount', 'amount_received'],
+      transaction: t
+    });
+
+    const previousReceived = Number(previousOrder.amount_received);
+    const delta = Math.round((validReceived - previousReceived) * 100) / 100;
+    if (delta !== 0) {
+      await this.callHandler(CreateCashTransactionHandler, {
+        type: delta > 0 ? 'order_payment' : 'order_payment_reversal',
+        direction: delta > 0 ? 'in' : 'out',
+        amount: Math.abs(delta),
+        ref_type: 'order',
+        ref_id: id,
+        note: `Order #${order.order_no} correction: received ${validReceived} (was ${previousReceived})`
+      });
+    }
 
     emitEvent(EVENTS.ENTITY_UPDATED, {
       ...auditActor(this.context),

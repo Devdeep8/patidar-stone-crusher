@@ -70,6 +70,8 @@ route → contextMiddleware(bool) → isUserAuthenticated() → requestValidatio
 | `GET /orders?month=YYYY-MM` | user | read | Month's orders, newest `order_no` first, customer joined |
 | `GET /orders/:id` | user | read | Single order + customer |
 | `PATCH /orders/:id` | user | **write** | Update `amount_received` only (status recomputed) |
+| `PATCH /orders/:id/correction` | **partner** | **write** | Correct rate, total, and received amount; audit event + receipt delta in cash ledger |
+| `POST /expenses/:id/reversal` | **partner** | **write** | Offset an expense with a linked cash-ledger entry; original expense remains |
 | `GET /customers/lookup?phone=` | user | read | Order-form autofill → name + preferred_language + `last_order` (village/material/grade/quantity/rate/payment_type from the customer's latest order), 404 if new |
 | `GET /customers?page=1&limit=20&search=` | user | read | Khata index: paginated customers with all-time stats (`orders_count`, `total_amount`, `total_pending`); search matches name (substring) or phone (digit prefix, ≥3 digits) |
 | `GET /customers/:id/orders?page=1&limit=10` | user | read | One customer's order history, newest `order_no` first, paginated, plus all-time totals |

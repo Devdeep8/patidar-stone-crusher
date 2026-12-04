@@ -4,12 +4,14 @@ import OrdersController from '@controllers/orders.controller.js';
 import asyncHandler from '@src/utils/async-handler.js';
 import contextMiddleware from '@src/rest-resources/middlewares/context.middleware.js';
 import isUserAuthenticated from '@src/rest-resources/middlewares/isUserAuthenticated.middleware.js';
+import hasRole from '@src/rest-resources/middlewares/hasRole.middleware.js';
 import requestValidationMiddleware from '@src/rest-resources/middlewares/requestValidation.middleware.js';
 import {
   createOrderSchema,
   listOrdersSchema,
   getOrderSchema,
-  updateOrderSchema
+  updateOrderSchema,
+  correctOrderFinancialsSchema
 } from '@src/json-schemas/orders/order.schema.js';
 
 const router = Router();
@@ -64,6 +66,20 @@ router.patch(
   isUserAuthenticated(),
   requestValidationMiddleware(updateOrderSchema),
   asyncHandler(OrdersController.updateReceived)
+);
+
+/**
+ * @route   PATCH /api/v1/orders/:id/correction
+ * @desc    Correct order rate/total/received with an audit event and cash-ledger delta
+ * @access  Private — partner only, one transaction
+ */
+router.patch(
+  '/:id/correction',
+  contextMiddleware(true),
+  isUserAuthenticated(),
+  hasRole('partner'),
+  requestValidationMiddleware(correctOrderFinancialsSchema),
+  asyncHandler(OrdersController.correctFinancials)
 );
 
 export default router;

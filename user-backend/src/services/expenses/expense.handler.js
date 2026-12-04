@@ -15,7 +15,7 @@ const auditActor = (context) => ({
   actorEmail: context?.user?.email ?? null
 });
 
-const { Expense } = db;
+const { Expense, CashTransaction } = db;
 
 const AMOUNT_MAX = 9999999;
 const NOTE_MAX_LENGTH = 500;
@@ -138,8 +138,113 @@ export class ListExpensesHandler extends BaseHandler {
       where: { expense_date: expenseDate },
       order: [['created_at', 'DESC']]
     });
-    const total = expenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
+    const reversedIds = expenses.length
+      ? new Set((await CashTransaction.findAll({
+          attributes: ['ref_id'],
+          where: {
+            type: 'expense_reversal',
+            ref_type: 'expense',
+            ref_id: { [db.Sequelize.Op.in]: expenses.map((expense) => expense.id) }
+          }
+        })).map((transaction) => transaction.ref_id))
+      : new Set();
+    const total = expenses.reduce(
+      (sum, expense) => sum + (reversedIds.has(expense.id) ? 0 : Number(expense.amount)),
+      0
+    );
 
-    return { date: expenseDate, total, expenses };
+    return {
+      date: expenseDate,
+      total,
+      expenses: expenses.map((expense) => ({
+        ...expense.toJSON(),
+        is_reversed: reversedIds.has(expense.id)
+      }))
+    };
+  }
+}
+
+export class DeleteExpenseHandler extends BaseHandler {
+  /**
+   * Remove an expense entry without changing its historical cash-ledger row.
+   */
+  async run () {
+    const { id } = this.args;
+    const t = this.dbTransaction;
+
+    // Row-locked so concurrent deletes cannot remove the same entry twice.
+    const expense = await Expense.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!expense) {
+      throw new AppError(Errors.NOT_FOUND, {
+        traceId: this.traceId,
+        message: 'Expense not found'
+      });
+    }
+
+    const before = expense.toJSON();
+
+    await expense.destroy({ transaction: t });
+
+    emitEvent(EVENTS.ENTITY_DELETED, {
+      ...auditActor(this.context),
+      entity: 'expense',
+      entityId: expense.id,
+      before
+    }, this.context);
+
+    return { id: expense.id, deleted: true };
+  }
+}
+
+export class ReverseExpenseHandler extends BaseHandler {
+  /**
+   * Offset an expense without removing its permanent record or ledger row.
+   * The expense row is locked so concurrent requests cannot reverse it twice.
+   */
+  async run () {
+    const t = this.dbTransaction;
+    const expense = await Expense.findByPk(this.args.id, {
+      transaction: t,
+      lock: t.LOCK.UPDATE
+    });
+    if (!expense) {
+      throw new AppError(Errors.NOT_FOUND, { traceId: this.traceId, message: 'Expense not found' });
+    }
+
+    const existingReversal = await CashTransaction.findOne({
+      where: {
+        type: 'expense_reversal',
+        ref_type: 'expense',
+        ref_id: expense.id
+      },
+      transaction: t
+    });
+    if (existingReversal) {
+      throw new AppError(Errors.CONFLICT, {
+        traceId: this.traceId,
+        message: 'This expense has already been reversed'
+      });
+    }
+
+    const reversal = await this.callHandler(CreateCashTransactionHandler, {
+      type: 'expense_reversal',
+      direction: 'in',
+      amount: Number(expense.amount),
+      ref_type: 'expense',
+      ref_id: expense.id,
+      note: `Reversal for expense ${expense.id} (${expense.category}, ${expense.expense_date})`
+    });
+
+    emitEvent(EVENTS.ENTITY_CREATED, {
+      ...auditActor(this.context),
+      entity: 'expense_reversal',
+      entityId: reversal.id,
+      after: {
+        expense_id: expense.id,
+        cash_transaction: reversal.toJSON()
+      }
+    }, this.context);
+
+    return { expense, reversal };
   }
 }

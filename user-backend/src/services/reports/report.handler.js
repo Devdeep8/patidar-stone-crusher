@@ -9,7 +9,7 @@ import { AppError } from '@src/errors/app.error.js';
 import Errors from '@src/errors/errorCodes.js';
 import { todayInBusinessTimeZone } from '@src/helpers/time.helpers.js';
 
-const { Order, Expense, OldPayment, Customer, Sequelize } = db;
+const { Order, Expense, OldPayment, CashTransaction, Customer, Sequelize } = db;
 
 const MONTH_PATTERN = /^\d{4}-\d{2}$/;
 const MONTHS_IN_TABLE = 12;
@@ -58,6 +58,27 @@ const sumOrdersByMonth = (rows) => {
   return map;
 };
 
+const getUnreversedExpenses = async (where, transaction) => {
+  const expenses = await Expense.findAll({
+    attributes: ['id', 'expense_date', 'category', 'amount'],
+    where,
+    transaction
+  });
+  if (!expenses.length) return expenses;
+
+  const reversals = await CashTransaction.findAll({
+    attributes: ['ref_id'],
+    where: {
+      type: 'expense_reversal',
+      ref_type: 'expense',
+      ref_id: { [Sequelize.Op.in]: expenses.map((expense) => expense.id) }
+    },
+    transaction
+  });
+  const reversedIds = new Set(reversals.map((reversal) => reversal.ref_id));
+  return expenses.filter((expense) => !reversedIds.has(expense.id));
+};
+
 /** Month P&L for a single month: order + expense aggregates joined. */
 const monthReport = async (month, transaction) => {
   const { start, end } = monthDayRange(month);
@@ -74,18 +95,9 @@ const monthReport = async (month, transaction) => {
     transaction
   });
 
-  const expenseRows = await Expense.findAll({
-    attributes: [
-      'category',
-      [Sequelize.fn('SUM', Sequelize.col('amount')), 'total']
-    ],
-    where: {
-      expense_date: { [Sequelize.Op.gte]: start, [Sequelize.Op.lt]: end }
-    },
-    group: ['category'],
-    order: [['category', 'ASC']],
-    transaction
-  });
+  const expenseRows = await getUnreversedExpenses({
+    expense_date: { [Sequelize.Op.gte]: start, [Sequelize.Op.lt]: end }
+  }, transaction);
 
   const oldPaymentRow = await OldPayment.findOne({
     attributes: [
@@ -103,8 +115,8 @@ const monthReport = async (month, transaction) => {
   const expensesByCategory = {};
   let totalExpense = 0;
   for (const row of expenseRows) {
-    const total = Number(row.get('total')) || 0;
-    expensesByCategory[row.category] = total;
+    const total = Number(row.amount) || 0;
+    expensesByCategory[row.category] = (expensesByCategory[row.category] ?? 0) + total;
     totalExpense += total;
   }
 
@@ -182,20 +194,12 @@ export class MonthsReportHandler extends BaseHandler {
       transaction: this.dbTransaction
     });
 
-    const expenseRows = await Expense.findAll({
-      attributes: [
-        [monthOf('expense_date'), 'month'],
-        [Sequelize.fn('SUM', Sequelize.col('amount')), 'total_expense']
-      ],
-      where: {
-        expense_date: {
-          [Sequelize.Op.gte]: monthDayRange(shiftMonth(current, -(MONTHS_IN_TABLE - 1))).start,
-          [Sequelize.Op.lt]: monthDayRange(current).end
-        }
-      },
-      group: [monthOf('expense_date')],
-      transaction: this.dbTransaction
-    });
+    const expenseRows = await getUnreversedExpenses({
+      expense_date: {
+        [Sequelize.Op.gte]: monthDayRange(shiftMonth(current, -(MONTHS_IN_TABLE - 1))).start,
+        [Sequelize.Op.lt]: monthDayRange(current).end
+      }
+    }, this.dbTransaction);
 
     const oldPaymentRows = await OldPayment.findAll({
       attributes: [
@@ -213,9 +217,14 @@ export class MonthsReportHandler extends BaseHandler {
     });
 
     const ordersByMonth = sumOrdersByMonth(orderRows);
-    const expenseByMonth = new Map(
-      expenseRows.map((row) => [row.getDataValue('month'), Number(row.get('total_expense')) || 0])
-    );
+    const expenseByMonth = new Map();
+    for (const expense of expenseRows) {
+      const month = String(expense.expense_date).slice(0, 7);
+      expenseByMonth.set(
+        month,
+        (expenseByMonth.get(month) ?? 0) + (Number(expense.amount) || 0)
+      );
+    }
     const oldPaymentByMonth = new Map(
       oldPaymentRows.map((row) => [row.getDataValue('month'), Number(row.get('total_old_payments')) || 0])
     );
