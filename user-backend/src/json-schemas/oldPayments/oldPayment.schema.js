@@ -27,13 +27,3 @@ export const listOldPaymentsSchema = {
     }
   }
 };
-
-export const deleteOldPaymentSchema = {
-  paramsSchema: {
-    type: 'object',
-    required: ['id'],
-    properties: {
-      id: { type: 'string', format: 'uuid' }
-    }
-  }
-};

@@ -6,8 +6,7 @@ import isUserAuthenticated from '@src/rest-resources/middlewares/isUserAuthentic
 import requestValidationMiddleware from '@src/rest-resources/middlewares/requestValidation.middleware.js';
 import {
   createExpenseSchema,
-  listExpensesSchema,
-  deleteExpenseSchema
+  listExpensesSchema
 } from '@src/json-schemas/expenses/expense.schema.js';
 
 const router = Router();
@@ -36,19 +35,6 @@ router.get(
   isUserAuthenticated(),
   requestValidationMiddleware(listExpensesSchema),
   asyncHandler(ExpensesController.listExpenses)
-);
-
-/**
- * @route   DELETE /api/v1/expenses/:id
- * @desc    Remove a mistyped expense entry
- * @access  Private — write, one transaction
- */
-router.delete(
-  '/:id',
-  contextMiddleware(true),
-  isUserAuthenticated(),
-  requestValidationMiddleware(deleteExpenseSchema),
-  asyncHandler(ExpensesController.deleteExpense)
 );
 
 export default router;

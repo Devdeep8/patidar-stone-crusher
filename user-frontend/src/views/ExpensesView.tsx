@@ -7,7 +7,7 @@
 // back restores the day the user was viewing.
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Loader2, Trash2 } from "lucide-react";
+import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import { currentDay, formatINR, fullDayLabel, shiftDay } from "@/lib/format";
 import { Calendar } from "@/components/ui/calendar";
@@ -58,7 +58,6 @@ export function ExpensesView() {
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [stepperCalendarOpen, setStepperCalendarOpen] = useState(false);
 
@@ -105,18 +104,6 @@ export function ExpensesView() {
       setFormError(t("expenses.errorSave"));
     } finally {
       setSaving(false);
-    }
-  };
-
-  const remove = async (id: string) => {
-    setDeletingId(id);
-    try {
-      await expensesService.remove(id);
-      await load(day);
-    } catch {
-      setFormError(t("expenses.errorDelete"));
-    } finally {
-      setDeletingId(null);
     }
   };
 
@@ -316,20 +303,6 @@ export function ExpensesView() {
                     {formatINR(expense.amount)}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => remove(expense.id)}
-                  disabled={deletingId === expense.id}
-                  aria-label={t("expenses.delete")}
-                  title={t("expenses.delete")}
-                  className="flex size-12 shrink-0 items-center justify-center rounded-xl border-2 border-stone-300 text-stone-500 hover:border-red-300 hover:bg-red-50 hover:text-red-600 active:bg-red-100 disabled:opacity-50"
-                >
-                  {deletingId === expense.id ? (
-                    <Loader2 className="size-6 animate-spin" />
-                  ) : (
-                    <Trash2 className="size-6" />
-                  )}
-                </button>
               </li>
             ))}
           </ul>

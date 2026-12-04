@@ -10,6 +10,8 @@ export const PERMISSIONS = [
   "audit.view",
   "users.view",
   "orders.view",
+  "expenses.view",
+  "oldPayments.view",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -21,6 +23,8 @@ export const PERMISSION_ROLES: Record<Permission, readonly AdminRole[]> = {
   "audit.view": ["admin"],
   "users.view": ["admin"],
   "orders.view": ["admin"],
+  "expenses.view": ["admin"],
+  "oldPayments.view": ["admin"],
 };
 
 export const hasPermission = (

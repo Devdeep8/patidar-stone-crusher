@@ -9,6 +9,8 @@ import auditLogsRoutes from './auditLogs.routes.js';
 import adminUsersRoutes from './adminUsers.routes.js';
 import usersRoutes from './users.routes.js';
 import ordersRoutes from './orders.routes.js';
+import expensesRoutes from './expenses.routes.js';
+import oldPaymentsRoutes from './oldPayments.routes.js';
 
 const router = Router();
 
@@ -22,5 +24,7 @@ router.use('/audit-logs', auditLogsRoutes);
 router.use('/admin-users', adminUsersRoutes);
 router.use('/users', usersRoutes);
 router.use('/orders', ordersRoutes);
+router.use('/expenses', expensesRoutes);
+router.use('/old-payments', oldPaymentsRoutes);
 
 export default router;

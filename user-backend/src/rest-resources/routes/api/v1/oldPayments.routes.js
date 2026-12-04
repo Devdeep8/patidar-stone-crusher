@@ -6,8 +6,7 @@ import isUserAuthenticated from '@src/rest-resources/middlewares/isUserAuthentic
 import requestValidationMiddleware from '@src/rest-resources/middlewares/requestValidation.middleware.js';
 import {
   createOldPaymentSchema,
-  listOldPaymentsSchema,
-  deleteOldPaymentSchema
+  listOldPaymentsSchema
 } from '@src/json-schemas/oldPayments/oldPayment.schema.js';
 
 const router = Router();
@@ -36,19 +35,6 @@ router.get(
   isUserAuthenticated(),
   requestValidationMiddleware(listOldPaymentsSchema),
   asyncHandler(OldPaymentsController.listOldPayments)
-);
-
-/**
- * @route   DELETE /api/v1/old-payments/:id
- * @desc    Remove a mistyped old-payment entry
- * @access  Private — write, one transaction
- */
-router.delete(
-  '/:id',
-  contextMiddleware(true),
-  isUserAuthenticated(),
-  requestValidationMiddleware(deleteOldPaymentSchema),
-  asyncHandler(OldPaymentsController.deleteOldPayment)
 );
 
 export default router;

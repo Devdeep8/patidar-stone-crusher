@@ -8,11 +8,12 @@
 // (?date=YYYY-MM-DD) so navigation away and back restores the day.
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Loader2, Trash2 } from "lucide-react";
+import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import { currentDay, formatINR, fullDayLabel, shiftDay } from "@/lib/format";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { customersService, type CustomerSummary } from "@/services/customers.service";
 import {
   oldPaymentsService,
   type DayOldPayments,
@@ -56,11 +57,48 @@ export function OldPaymentsView() {
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [stepperCalendarOpen, setStepperCalendarOpen] = useState(false);
+  const [customerMatches, setCustomerMatches] = useState<CustomerSummary[]>([]);
+  const [checkingCustomers, setCheckingCustomers] = useState(false);
+  const [customerLookupFailed, setCustomerLookupFailed] = useState(false);
 
   const isToday = day === currentDay();
+
+  useEffect(() => {
+    const query = payerName.trim();
+    if (query.length < 2) {
+      setCustomerMatches([]);
+      setCheckingCustomers(false);
+      setCustomerLookupFailed(false);
+      return;
+    }
+
+    let cancelled = false;
+    setCustomerMatches([]);
+    setCheckingCustomers(true);
+    setCustomerLookupFailed(false);
+    const timeout = setTimeout(async () => {
+      try {
+        const result = await customersService.list(1, 10, query);
+        if (!cancelled) {
+          setCustomerMatches(result.items.filter((customer) => customer.total_pending > 0));
+        }
+      } catch {
+        if (!cancelled) {
+          setCustomerMatches([]);
+          setCustomerLookupFailed(true);
+        }
+      } finally {
+        if (!cancelled) setCheckingCustomers(false);
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+    };
+  }, [payerName]);
 
   const load = useCallback(async (targetDay: string) => {
     setLoading(true);
@@ -108,18 +146,6 @@ export function OldPaymentsView() {
       setFormError(t("oldPayments.errorSave"));
     } finally {
       setSaving(false);
-    }
-  };
-
-  const remove = async (id: string) => {
-    setDeletingId(id);
-    try {
-      await oldPaymentsService.remove(id);
-      await load(day);
-    } catch {
-      setFormError(t("oldPayments.errorDelete"));
-    } finally {
-      setDeletingId(null);
     }
   };
 
@@ -233,6 +259,42 @@ export function OldPaymentsView() {
           className="mt-3 h-14 w-full rounded-xl border-2 border-stone-300 px-4 text-2xl font-extrabold text-stone-900 focus:border-orange-600 focus:outline-none"
         />
 
+        {checkingCustomers ? (
+          <p className="mt-2 text-base text-stone-500">{t("oldPayments.checkingOrders")}</p>
+        ) : null}
+        {customerLookupFailed ? (
+          <p role="status" className="mt-2 text-base font-semibold text-amber-700">
+            {t("oldPayments.checkOrdersFailed")}
+          </p>
+        ) : null}
+        {customerMatches.length > 0 ? (
+          <div className="mt-3 rounded-xl border-2 border-amber-300 bg-amber-50 p-3" aria-live="polite">
+            <p className="text-base font-bold text-amber-900">{t("oldPayments.existingOrdersTitle")}</p>
+            <p className="mt-1 text-sm text-amber-900">{t("oldPayments.existingOrdersHint")}</p>
+            <ul className="mt-2 space-y-2">
+              {customerMatches.map((customer) => (
+                <li key={customer.id}>
+                  <button
+                    type="button"
+                    onClick={() => router.push(`/customers/${customer.id}`)}
+                    className="flex min-h-12 w-full items-center gap-2 rounded-lg border border-amber-300 bg-white px-3 py-2 text-left hover:bg-amber-100"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-bold text-stone-900">
+                        {customer.name} · {customer.phone}
+                      </span>
+                      <span className="block text-sm font-semibold text-red-700">
+                        {t("oldPayments.existingOrderPending", { amount: formatINR(customer.total_pending) })}
+                      </span>
+                    </span>
+                    <ChevronRight className="size-6 shrink-0 text-amber-800" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
         <input
           type="tel"
           inputMode="numeric"
@@ -310,20 +372,6 @@ export function OldPaymentsView() {
                     {formatINR(payment.amount)}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => remove(payment.id)}
-                  disabled={deletingId === payment.id}
-                  aria-label={t("oldPayments.delete")}
-                  title={t("oldPayments.delete")}
-                  className="flex size-12 shrink-0 items-center justify-center rounded-xl border-2 border-stone-300 text-stone-500 hover:border-red-300 hover:bg-red-50 hover:text-red-600 active:bg-red-100 disabled:opacity-50"
-                >
-                  {deletingId === payment.id ? (
-                    <Loader2 className="size-6 animate-spin" />
-                  ) : (
-                    <Trash2 className="size-6" />
-                  )}
-                </button>
               </li>
             ))}
           </ul>

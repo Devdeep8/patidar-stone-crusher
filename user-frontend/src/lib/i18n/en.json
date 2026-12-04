@@ -82,13 +82,11 @@
     "save": "Save Expense",
     "saving": "Saving…",
     "dayTotal": "Day's Total Expense",
-    "delete": "Delete entry",
     "noExpenses": "No expenses this day.",
     "noExpensesHint": "Tap a category above to record the first one.",
     "loadFailed": "Could not load expenses.",
     "errorAmount": "Enter an amount greater than 0",
-    "errorSave": "Could not save the expense. Please try again.",
-    "errorDelete": "Could not delete the entry. Please try again."
+    "errorSave": "Could not save the expense. Please try again."
   },
   "expenseCategory": {
     "diesel": "Diesel",
@@ -103,20 +101,23 @@
     "addHint": "Money received for an old (pre-app) order — no order needed, just who paid",
     "date": "Date Money Received",
     "payerName": "Who paid (name)",
+    "checkingOrders": "Checking for existing orders…",
+    "checkOrdersFailed": "Could not check for existing orders. Please verify before saving.",
+    "existingOrdersTitle": "This person may have an existing order",
+    "existingOrdersHint": "If this payment is for one of these orders, open it and record the payment there instead. This avoids counting the same money twice.",
+    "existingOrderPending": "Pending: {amount} — open customer orders",
     "amount": "Amount (₹)",
     "note": "Note (optional)",
     "notePlaceholder": "e.g. Ramesh, Jamuniya — paid for last year's gitti",
     "save": "Save Payment",
     "saving": "Saving…",
     "dayTotal": "Day's Old Payments",
-    "delete": "Delete entry",
     "noEntries": "No old payments this day.",
     "noEntriesHint": "When someone pays for an old order, record it above.",
     "loadFailed": "Could not load old payments.",
     "errorName": "Enter who paid",
     "errorAmount": "Enter an amount greater than 0",
-    "errorSave": "Could not save the payment. Please try again.",
-    "errorDelete": "Could not delete the entry. Please try again."
+    "errorSave": "Could not save the payment. Please try again."
   },
   "orderForm": {
     "title": "New Order",

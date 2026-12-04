@@ -153,35 +153,3 @@ export class ListOldPaymentsHandler extends BaseHandler {
     return { date: paymentDate, total, old_payments: oldPayments };
   }
 }
-
-export class DeleteOldPaymentHandler extends BaseHandler {
-  /**
-   * Remove an old-payment entry without changing its historical cash-ledger row.
-   */
-  async run () {
-    const { id } = this.args;
-    const t = this.dbTransaction;
-
-    // Row-locked so concurrent deletes cannot remove the same entry twice.
-    const oldPayment = await OldPayment.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
-    if (!oldPayment) {
-      throw new AppError(Errors.NOT_FOUND, {
-        traceId: this.traceId,
-        message: 'Old payment not found'
-      });
-    }
-
-    const before = oldPayment.toJSON();
-
-    await oldPayment.destroy({ transaction: t });
-
-    emitEvent(EVENTS.ENTITY_DELETED, {
-      ...auditActor(this.context),
-      entity: 'old_payment',
-      entityId: oldPayment.id,
-      before
-    }, this.context);
-
-    return { id: oldPayment.id, deleted: true };
-  }
-}

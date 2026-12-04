@@ -4,6 +4,7 @@
 // signed-in admin's role. Add a page = add an entry here.
 import {
   IconArticle,
+  IconCoin,
   IconLayoutDashboard,
   IconNotes,
   IconReceipt,
@@ -33,6 +34,18 @@ export const NAV_SECTIONS: NavSection[] = [
     url: "/dashboard",
     icon: IconLayoutDashboard,
     permission: "dashboard.view"
+  },
+  {
+    title: "Expenses",
+    url: "/expenses",
+    icon: IconCoin,
+    permission: "expenses.view"
+  },
+  {
+    title: "Old Payments",
+    url: "/old-payments",
+    icon: IconCoin,
+    permission: "oldPayments.view"
   },
   {
     title: "Orders",

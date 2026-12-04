@@ -35,6 +35,4 @@ export const oldPaymentsService = {
   create: (payload: CreateOldPaymentPayload) =>
     apiRequest<OldPayment>("/api/v1/old-payments", { method: "POST", body: payload }),
 
-  /** DELETE /api/v1/old-payments/:id — remove a mistyped entry */
-  remove: (id: string) => apiRequest<{ id: string }>(`/api/v1/old-payments/${id}`, { method: "DELETE" }),
 };

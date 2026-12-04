@@ -27,13 +27,3 @@ export const listExpensesSchema = {
     }
   }
 };
-
-export const deleteExpenseSchema = {
-  paramsSchema: {
-    type: 'object',
-    required: ['id'],
-    properties: {
-      id: { type: 'string', format: 'uuid' }
-    }
-  }
-};

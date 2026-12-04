@@ -37,6 +37,4 @@ export const expensesService = {
   create: (payload: CreateExpensePayload) =>
     apiRequest<Expense>("/api/v1/expenses", { method: "POST", body: payload }),
 
-  /** DELETE /api/v1/expenses/:id — remove a mistyped entry */
-  remove: (id: string) => apiRequest<{ id: string }>(`/api/v1/expenses/${id}`, { method: "DELETE" }),
 };

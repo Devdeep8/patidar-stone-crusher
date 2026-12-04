@@ -3,8 +3,7 @@
 import { sendResponse } from '@src/helpers/response.helpers.js';
 import {
   CreateOldPaymentHandler,
-  ListOldPaymentsHandler,
-  DeleteOldPaymentHandler
+  ListOldPaymentsHandler
 } from '@src/services/oldPayments/oldPayment.handler.js';
 import { todayInBusinessTimeZone } from '@src/helpers/time.helpers.js';
 
@@ -22,12 +21,6 @@ class OldPaymentsController {
       req.context
     );
     sendResponse({ req, res, next }, result, 'Old payments retrieved successfully');
-  }
-
-  /** DELETE /api/v1/old-payments/:id — remove a mistyped entry */
-  static async deleteOldPayment(req, res, next) {
-    const result = await DeleteOldPaymentHandler.execute({ ...req.params }, req.context);
-    sendResponse({ req, res, next }, result, 'Old payment deleted successfully');
   }
 }
 

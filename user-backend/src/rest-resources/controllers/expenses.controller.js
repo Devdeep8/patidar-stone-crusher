@@ -2,8 +2,7 @@
 import { sendResponse } from '@src/helpers/response.helpers.js';
 import {
   CreateExpenseHandler,
-  ListExpensesHandler,
-  DeleteExpenseHandler
+  ListExpensesHandler
 } from '@src/services/expenses/expense.handler.js';
 import { todayInBusinessTimeZone } from '@src/helpers/time.helpers.js';
 
@@ -21,12 +20,6 @@ class ExpensesController {
       req.context
     );
     sendResponse({ req, res, next }, result, 'Expenses retrieved successfully');
-  }
-
-  /** DELETE /api/v1/expenses/:id — remove a mistyped entry */
-  static async deleteExpense(req, res, next) {
-    const result = await DeleteExpenseHandler.execute({ ...req.params }, req.context);
-    sendResponse({ req, res, next }, result, 'Expense deleted successfully');
   }
 }
 
